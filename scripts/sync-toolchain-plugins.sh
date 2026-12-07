@@ -61,7 +61,6 @@ sync() {
     commit=$(git ls-remote "https://github.com/$repo" "refs/tags/$ref" "refs/tags/$ref^{}" | sort -k2 | tail -1 | cut -f1)
     [ -n "$commit" ] || die "no tag $ref in $repo; pass a tag or a full commit SHA"
   fi
-  local work
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
   curl -fsSL "https://codeload.github.com/$repo/tar.gz/$commit" | tar -xz -C "$work" --strip-components=1
