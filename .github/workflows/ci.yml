@@ -31,7 +31,7 @@ jobs:
         run: ./kotlin build
 
       - name: Checks (abi, lint, detekt)
-        run: ./kotlin check abi lint detekt -m example
+        run: ./kotlin check abi lint detekt -m example -m example-jvm
 
       - name: Kover agent
         run: |

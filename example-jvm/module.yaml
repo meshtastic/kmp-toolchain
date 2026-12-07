@@ -1,0 +1,15 @@
+# A JVM-only module: its common tests never compile for native, so lint accepts commas in their names.
+product: jvm/lib
+
+plugins:
+  detekt:
+    enabled: true
+  lint:
+    enabled: true
+    licenseHeader: ../config/license-header.txt
+
+settings:
+  kotlin:
+    version: 2.5.0
+    explicitApi: strict
+    allWarningsAsErrors: true

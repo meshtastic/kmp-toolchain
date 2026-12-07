@@ -1,0 +1,49 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "The org's KMP library policy, plus the tool versions the plugins pin as Maven coordinates in plugins/*/plugin.yaml, which no built-in manager reads. Kotlin in example/module.yaml moves with the catalog's abi-tools in the kotlin-toolchain group. The Kotlin Toolchain wrapper is updated by the nightly toolchain-update workflow, because Renovate cannot recompute its checksum. A merged bump reaches consumers only with the next tag.",
+  "extends": ["local>meshtastic/.github:kmp-library"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Kotlin in settings.kotlin.version of every module.yaml.",
+      "managerFilePatterns": ["/(^|/)module\\.yaml$/"],
+      "matchStrings": ["kotlin:\\s*\\n\\s*version:\\s*(?<currentValue>\\S+)"],
+      "depNameTemplate": "org.jetbrains.kotlin:kotlin-stdlib",
+      "datasourceTemplate": "maven"
+    },
+    {
+      "customType": "regex",
+      "description": "Tool jars a plugin resolves, listed as group:artifact:version under a classpath parameter.",
+      "managerFilePatterns": ["/(^|/)plugins/[^/]+/plugin\\.yaml$/"],
+      "matchStrings": ["-\\s+(?<depName>[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+):(?<currentValue>[0-9][A-Za-z0-9_.+-]*)"],
+      "datasourceTemplate": "maven"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "HOLD: Kotlin in module.yaml joins the preset's kotlin-toolchain group, which only matches the Gradle manager, so the abi-tools catalog entry and the example module move in one PR a human merges.",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["org.jetbrains.kotlin:kotlin-stdlib"],
+      "groupName": "kotlin-toolchain",
+      "automerge": false
+    },
+    {
+      "description": "Dokka's CLI and its plugins must share a version.",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["/^org\\.jetbrains\\.dokka:/"],
+      "groupName": "dokka"
+    },
+    {
+      "description": "detekt's CLI and its formatting rules must share a version.",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["/^io\\.gitlab\\.arturbosch\\.detekt:/"],
+      "groupName": "detekt"
+    },
+    {
+      "description": "Kover's agent writes what its CLI reads, so they move together.",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["/^org\\.jetbrains\\.kotlinx:kover-/"],
+      "groupName": "kover"
+    }
+  ]
+}

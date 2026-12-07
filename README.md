@@ -8,7 +8,7 @@ Toolchain version in this repo's `kotlin` wrapper and the Kotlin version in `exa
 | Plugin | What it adds |
 |---|---|
 | `abi` | `./kotlin check abi` compares the ABI dumps with the committed ones, in KGP's layout (`api/<module>.api`, or `api/jvm/` and `api/android/` when the module has both, and `api/<module>.klib.api` merged over every klib target); `./kotlin do updateAbi` writes them. Refuses to run when the build lacks a target the committed klib dump covers, since the Toolchain builds Apple targets only on macOS. With `additionsAllowed: true` the check fails only when a declaration is removed or changed, on any target, so added surface needs no update. It reads klibs from `build/tasks`, which keeps a removed target's output until `./kotlin clean`. |
-| `lint` | `./kotlin check lint`: ktlint (reads `.editorconfig`), a license header every file must open with, and test names Kotlin/Native accepts. `./kotlin do lintFormat` fixes formatting and stamps missing headers. The test-name check skips `test@jvm`, `test@android` and web test directories. |
+| `lint` | `./kotlin check lint`: ktlint (reads `.editorconfig`), a license header every file must open with, and test names Kotlin/Native accepts. `./kotlin do lintFormat` fixes formatting and stamps missing headers. The test-name check skips `test@jvm`, `test@android` and web test directories, and modules whose `product` in `module.yaml` declares no native platform. |
 | `kover` | JVM coverage: `./kotlin do koverAgent`, then `./kotlin test -p jvm --jvm-args="$(cat build/kover/<module>.jvm-args)"`, then `./kotlin do koverReport` writes `build/kover/<module>.xml` and an HTML report. `--jvm-args` applies to every module in the test run, so run one module at a time, from a path without spaces. |
 | `dokka` | `./kotlin do dokka` writes HTML API docs for the module's common sources to `build/dokka/<module>`. |
 | `detekt` | `./kotlin check detekt` over every `src*` and `test*` directory, so it needs no JVM target; `./kotlin do updateDetektBaseline`. Its defaults exempt `test@*` directories from the rules they exempt `test` from. With `formatting: true` it adds detekt's ktlint-based rules, an older ktlint than `lint` runs, and `./kotlin do detektFormat` applies their fixes. No type resolution: it would need each module's JVM compile first. Adapted from JetBrains' detekt plugin (Apache-2.0). |
@@ -49,6 +49,7 @@ plugins:
     buildUponDefaultConfig: true
     baselineFile: detekt/baseline.xml  # the default, module-relative
     includeTests: true              # the default
+    sourceSets: [src, src@jvm]      # only these directories; the default is all
     formatting: false               # the default
 ```
 
@@ -62,7 +63,7 @@ ignore carriage returns. Change a plugin here, not in the vendored copy.
 
 ## Develop
 
-`example/` enables every plugin, and CI runs them all against it on Linux, including the `additionsAllowed` cases,
+`example/` enables every plugin and `example-jvm/` is a JVM-only module; CI runs them on Linux, including the `additionsAllowed` cases,
 plus the sync script against a scratch project on Linux, macOS and Windows. Locally: `./kotlin build`, `./kotlin check -m example`, and the `kover` and `dokka` commands above.
 
 ## License

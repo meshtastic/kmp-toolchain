@@ -1,5 +1,6 @@
 modules:
   - example
+  - example-jvm
   - plugins/abi
   - plugins/detekt
   - plugins/dokka

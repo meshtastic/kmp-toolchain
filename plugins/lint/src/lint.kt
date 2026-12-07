@@ -41,8 +41,9 @@ fun lint(
         return
     }
 
+    val moduleYaml = moduleDir.resolve("module.yaml").takeIf { it.isRegularFile() }?.readText()
     val headerProblems = settings.licenseHeader?.let { checkHeaders(it, files, moduleDir, format) }.orEmpty() +
-        checkTestNames(files, moduleDir)
+        if (moduleYaml == null || declaresNative(moduleYaml)) checkTestNames(files, moduleDir) else emptyList()
 
     val command = buildList {
         add(ProcessHandle.current().info().command().orElse("java"))
@@ -102,6 +103,20 @@ private fun sourceSetOf(dirName: String): Pair<String, String>? = listOf("src", 
 }
 
 private val nonNativePlatforms = setOf("jvm", "android", "js", "wasm", "wasmJs", "wasmWasi", "web")
+
+/**
+ * Whether the module's `product` may build a native target: false for a `jvm/`, `android/` or web product, or a
+ * `platforms` list naming only non-native platforms. Anything it cannot read counts as native, so the check runs.
+ */
+internal fun declaresNative(moduleYaml: String): Boolean {
+    val product = Regex("""(?m)^product:(.*(?:\n[ \t]+.*|\n[ \t]*#.*)*)""").find(moduleYaml)?.groupValues?.get(1) ?: return true
+    val type = Regex("""^\s*(?:type:\s*)?([a-z-]+)/""", RegexOption.MULTILINE).find(product)?.groupValues?.get(1)
+    if (type != null && type != "kmp") return false
+    val platforms = Regex("""platforms:\s*\[([^\]]*)]""").find(product)?.groupValues?.get(1)?.split(',')
+        ?: Regex("""platforms:\s*((?:\n\s*-\s*\S+)+)""").find(product)?.groupValues?.get(1)?.lines()?.map { it.trim().removePrefix("-") }
+        ?: return true
+    return platforms.map { it.trim() }.filter { it.isNotEmpty() }.any { it !in nonNativePlatforms }
+}
 
 private val nativeUnsafeTestName = Regex("fun `([^`]*[,()][^`]*)`")
 
