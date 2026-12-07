@@ -17,11 +17,12 @@ Toolchain version in this repo's `kotlin` wrapper and the Kotlin version in `exa
 
 ## Use
 
-From the directory that holds your `project.yaml`:
+From the directory that holds your `project.yaml`, with `<tag>` the
+[latest release](https://github.com/meshtastic/toolchain-plugins/tags):
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/meshtastic/toolchain-plugins/v0.1.0/scripts/sync-toolchain-plugins.sh
-bash sync-toolchain-plugins.sh v0.1.0 abi lint kover dokka detekt && rm sync-toolchain-plugins.sh
+curl -fsSLO https://raw.githubusercontent.com/meshtastic/toolchain-plugins/<tag>/scripts/sync-toolchain-plugins.sh
+bash sync-toolchain-plugins.sh <tag> abi lint kover dokka detekt && rm sync-toolchain-plugins.sh
 ```
 
 That copies each plugin into `plugins/`, the script into `scripts/`, and writes `plugins/toolchain-plugins.lock`.
@@ -55,7 +56,7 @@ plugins:
 
 The `abi` plugin reads `abi-tools` and `abi-tools-api` from your `gradle/libs.versions.toml`, at your Kotlin version.
 
-Later, `scripts/sync-toolchain-plugins.sh <new ref> <plugins...>` updates the copies; the release it fetches does the
+Later, `scripts/sync-toolchain-plugins.sh <tag> <plugins...>` updates the copies; the release it fetches does the
 install, so the script and lock format move together. Name every vendored plugin; to drop one, delete its directory
 first. In CI, `--check` fails when a vendored file is changed, added, missing or a symlink, with no network, and
 `--verify` also checks the lock against the recorded commit upstream, which catches a lock edited to match. Hashes
