@@ -51,12 +51,35 @@ jobs:
           # shellcheck disable=SC1010
           ./kotlin do dokka -m example
           test -s build/kover/example.xml
-          test -s build/dokka/html/index.html
+          test -s build/dokka/example/index.html
+
+      # additionsAllowed lets a dump gain declarations but not lose one, on any target.
+      - name: abi additionsAllowed catches removals
+        run: |
+          set -u
+          expect() { if ./kotlin check abi -m example; then [ "$1" = pass ] || { echo "::error::$2 passed"; exit 1; }; else [ "$1" = fail ] || { echo "::error::$2 failed"; exit 1; }; fi; }
+          g=example/src/org/meshtastic/example/Greeter.kt
+          sed -i 's|    public fun greet(|    /** Waves. */\n    public fun wave(): String = "o/"\n\n    public fun greet(|' "$g"
+          ./kotlin build -m example
+          expect fail "an added function under the strict check"
+          sed -i 's|^  abi:$|  abi:\n    additionsAllowed: true|' example/module.yaml
+          expect pass "an added function with additionsAllowed"
+          mkdir -p example/src@wasmJs/org/meshtastic/example
+          git mv example/src@linuxX64/org/meshtastic/example/ShortGreeting.kt example/src@wasmJs/org/meshtastic/example/
+          ./kotlin build -m example
+          expect fail "a declaration moved off linuxX64 with additionsAllowed"
 
   # Vendors this commit into a scratch project the way a consumer does, then proves --check catches drift.
   sync:
-    name: Sync script
-    runs-on: ubuntu-latest
+    name: Sync script (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -65,17 +88,38 @@ jobs:
         env:
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          consumer=$RUNNER_TEMP/consumer
+          set -u
+          sync=scripts/sync-toolchain-plugins.sh
+          expect_fail() { if "$sync" "${@:2}"; then echo "::error::$1"; exit 1; fi; }
+          tmp=$RUNNER_TEMP
+          if [ "$RUNNER_OS" = Windows ]; then tmp=$(cygpath -u "$RUNNER_TEMP"); fi
+          consumer=$tmp/consumer
           mkdir -p "$consumer"
           printf 'modules:\n  - plugins/abi\n  - plugins/lint\n\nplugins:\n  - ./plugins/abi\n  - ./plugins/lint\n' > "$consumer/project.yaml"
           cd "$consumer"
-          "$GITHUB_WORKSPACE/scripts/sync-toolchain-plugins.sh" "$SHA" abi lint
-          scripts/sync-toolchain-plugins.sh --check
+          "$GITHUB_WORKSPACE/$sync" "$SHA" abi lint
+          "$sync" --check
+          "$sync" --verify
           diff -r "$GITHUB_WORKSPACE/plugins/abi" plugins/abi
-          echo '// drift' >> plugins/lint/src/lint.kt
-          if scripts/sync-toolchain-plugins.sh --check; then echo "::error::--check missed a changed file"; exit 1; fi
-          git -C "$GITHUB_WORKSPACE" show "$SHA:plugins/lint/src/lint.kt" > plugins/lint/src/lint.kt
+          lint=plugins/lint/src/lint.kt
+          cp "$lint" "$tmp/lint.kt"
+          perl -pi -e 's/\n/\r\n/' "$lint"
+          "$sync" --check
+          echo '// drift' >> "$lint"
+          expect_fail "--check missed a changed file" --check
+          cp "$tmp/lint.kt" "$lint"
           touch plugins/abi/stray.kt
-          if scripts/sync-toolchain-plugins.sh --check; then echo "::error::--check missed an extra file"; exit 1; fi
+          expect_fail "--check missed an extra file" --check
           rm plugins/abi/stray.kt
-          scripts/sync-toolchain-plugins.sh --check
+          if [ "$RUNNER_OS" != Windows ]; then
+            ln -s ../abi/module.yaml plugins/lint/link.yaml
+            expect_fail "--check missed a symlink" --check
+            rm plugins/lint/link.yaml
+          fi
+          expect_fail "a re-sync naming fewer plugins went through" "$SHA" abi
+          sed -i.orig '/^plugin lint$/d; /  plugins\/lint\//d' plugins/toolchain-plugins.lock && rm plugins/toolchain-plugins.lock.orig
+          "$sync" --check
+          expect_fail "--verify missed a plugin dropped from the lock" --verify
+          rm -rf plugins/lint
+          "$sync" "$SHA" abi
+          "$sync" --verify
