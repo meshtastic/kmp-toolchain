@@ -6,6 +6,10 @@ All notable changes are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- detekt: with `formatting: true`, the formatting rules run again. They took no defaults, so none of them were active.
+
 ## [0.1.1] - 2026-12-07
 
 ### Added

@@ -81,6 +81,8 @@ private fun runDetekt(
         // detekt reads several configs with the last one winning, so the user's config layers on the defaults.
         val configs = listOfNotNull(defaults?.pathString, settings.configFile?.pathString)
         if (configs.isNotEmpty()) { add("--config"); add(configs.joinToString(",")) }
+        // The patched copy holds only the core defaults; the formatting rule set's defaults still come from detekt.
+        if (defaults != null) add("--build-upon-default-config")
         if (mode == Mode.Baseline) {
             baselineFile.createParentDirectories()
             add("--create-baseline"); add("--baseline"); add(baselineFile.pathString)
