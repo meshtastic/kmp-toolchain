@@ -1,8 +1,9 @@
 /*
- * Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+ * Copyright 2000-2025 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license,
+ * in LICENSE in this directory.
  * Modified for meshtastic/toolchain-plugins: scans every src and test directory, optional formatting rules.
  */
-package org.jetbrains.amper.plugins.detekt
+package org.meshtastic.toolchain.detekt
 
 import org.jetbrains.amper.plugins.Configurable
 import java.nio.file.Path

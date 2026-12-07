@@ -1,7 +1,8 @@
+# Adapted from JetBrains' detekt plugin (Apache-2.0, see LICENSE in this directory).
 # detekt over every src and test directory of the module, so it needs no JVM target and checks tests too.
 tasks:
   analyze:
-    action: !org.jetbrains.amper.plugins.detekt.runDetectForOutput
+    action: !org.meshtastic.toolchain.detekt.runDetectForOutput
       settings: ${pluginSettings}
       moduleDir: ${module.rootDir}
       detektClasspath:
@@ -10,13 +11,13 @@ tasks:
       outputXmlReport: ${taskOutputDir}/report.xml
 
   updateBaseline:
-    action: !org.jetbrains.amper.plugins.detekt.runDetectForBaseline
+    action: !org.meshtastic.toolchain.detekt.runDetectForBaseline
       settings: ${pluginSettings}
       moduleDir: ${module.rootDir}
       detektClasspath: ${analyze.action.detektClasspath}
 
   format:
-    action: !org.jetbrains.amper.plugins.detekt.runDetectForFormat
+    action: !org.meshtastic.toolchain.detekt.runDetectForFormat
       settings: ${pluginSettings}
       moduleDir: ${module.rootDir}
       detektClasspath: ${analyze.action.detektClasspath}
