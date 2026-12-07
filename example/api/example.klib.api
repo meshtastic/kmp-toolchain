@@ -11,3 +11,6 @@ final class org.meshtastic.example/Greeter { // org.meshtastic.example/Greeter|n
 
     final fun greet(kotlin/String): kotlin/String // org.meshtastic.example/Greeter.greet|greet(kotlin.String){}[0]
 }
+
+// Targets: [linuxX64]
+final fun org.meshtastic.example/shortGreeting(kotlin/String): kotlin/String // org.meshtastic.example/shortGreeting|shortGreeting(kotlin.String){}[0]

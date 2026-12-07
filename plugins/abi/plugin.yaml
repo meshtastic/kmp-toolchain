@@ -13,12 +13,14 @@ tasks:
   check:
     action: !org.meshtastic.toolchain.abi.checkAbi
       settings: ${pluginSettings}
+      moduleName: ${module.name}
       builtDir: ${dump.action.outDir}
       moduleDir: ${module.rootDir}
 
   update:
     action: !org.meshtastic.toolchain.abi.updateAbi
       settings: ${pluginSettings}
+      moduleName: ${module.name}
       builtDir: ${dump.action.outDir}
       moduleDir: ${module.rootDir}
 
