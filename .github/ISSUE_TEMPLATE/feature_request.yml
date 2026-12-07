@@ -1,0 +1,26 @@
+name: Feature request
+description: A setting, a check or a new plugin.
+title: "[feature] "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin
+      description: An existing plugin, or "new".
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you need
+      description: What your build needs that the plugins don't do today, and how you work around it now.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The setting or behavior you have in mind, if any.

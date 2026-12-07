@@ -1,0 +1,33 @@
+# AGENTS.md
+
+Kotlin Toolchain (`./kotlin`, not Gradle) plugins that Meshtastic's Kotlin repos vendor. Read the README first: it
+is the consumer contract.
+
+## Layout
+
+- `plugins/<id>/`: one plugin each (`abi`, `lint`, `kover`, `dokka`, `detekt`). `detekt` is adapted from
+  JetBrains' Apache-2.0 plugin and keeps that license; the rest are GPL-3.0-or-later.
+- `example/` (KMP: jvm, linuxX64, wasmJs) and `example-jvm/` (JVM only): the modules CI runs every plugin against.
+  `example/api/` holds the committed dumps.
+- `scripts/sync-toolchain-plugins.sh`: what consumers run to vendor plugins and check the lock.
+- `.github/workflows/ci.yml`: the plugins against the examples, and the sync script on Linux, macOS and Windows.
+
+## Rules
+
+- Consumers copy `plugins/<id>/` byte for byte and verify it, so every file there ships. Nothing repo-specific
+  goes in a plugin.
+- A setting or command rename breaks consumers: keep the old one or record the break in `CHANGELOG.md`.
+- Plugin references expose no klib or Android artifacts, so `abi` reads the Toolchain's `build/tasks` directories;
+  check its directory filters against a real build when the Toolchain changes.
+- Prove a change with a case in an example module that fails without it.
+- The sync script runs under bash 3.2 (macOS) and Git Bash (Windows): no bash 4 features, `shellcheck` clean.
+- Never move or delete a tag; see `RELEASING.md`.
+
+## Commands
+
+```sh
+./kotlin build
+./kotlin check abi lint detekt -m example -m example-jvm
+./kotlin do updateAbi -m example      # after a deliberate change to the example's API
+shellcheck scripts/sync-toolchain-plugins.sh
+```

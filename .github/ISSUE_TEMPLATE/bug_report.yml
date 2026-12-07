@@ -1,0 +1,69 @@
+name: Bug report
+description: A plugin or the sync script doesn't do what the README says.
+title: "[bug] "
+labels: ["bug", "needs-triage"]
+body:
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      multiple: true
+      options:
+        - abi
+        - lint
+        - kover
+        - dokka
+        - detekt
+        - sync script
+    validations:
+      required: true
+
+  - type: input
+    id: ref
+    attributes:
+      label: Release
+      description: The `ref` line of your `plugins/toolchain-plugins.lock`.
+      placeholder: v0.1.1
+    validations:
+      required: true
+
+  - type: input
+    id: toolchain
+    attributes:
+      label: Kotlin Toolchain version
+      description: The `kotlin_cli_version` in your `kotlin` wrapper.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      multiple: true
+      options:
+        - Linux
+        - macOS
+        - Windows
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran, what you expected, and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: Plugin settings
+      description: The plugin's block from your module.yaml or module template.
+      render: yaml
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Output
+      render: text

@@ -67,6 +67,10 @@ ignore carriage returns. Change a plugin here, not in the vendored copy.
 `example/` enables every plugin and `example-jvm/` is a JVM-only module; CI runs them on Linux, including the `additionsAllowed` cases,
 plus the sync script against a scratch project on Linux, macOS and Windows. Locally: `./kotlin build`, `./kotlin check -m example`, and the `kover` and `dokka` commands above.
 
+## Contributing
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md); releases follow [`RELEASING.md`](RELEASING.md).
+
 ## License
 
 GPL-3.0-or-later, except `plugins/detekt`, adapted from JetBrains' Apache-2.0 plugin, which keeps that license.
