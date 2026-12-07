@@ -70,6 +70,18 @@ jobs:
           ./kotlin build -m example
           expect fail "a declaration moved off linuxX64 with additionsAllowed"
 
+      # The formatting rules take their defaults from detekt, not from the patched core config.
+      - name: detekt formatting rules fire
+        run: |
+          set -u
+          sed -i '/^  detekt:$/{n;s|$|\n    formatting: true|}' example-jvm/module.yaml
+          f=example-jvm/src/org/meshtastic/example/jvm/Shout.kt
+          printf '\ninternal fun badIndent(x: Int): Int {\n      return x + 1\n}\n' >> "$f"
+          if ./kotlin check detekt -m example-jvm; then echo "::error::a misindented function passed detekt with formatting on"; exit 1; fi
+          # shellcheck disable=SC1010 # `do` is the Toolchain's command, not a loop keyword
+          ./kotlin do detektFormat -m example-jvm
+          ./kotlin check detekt -m example-jvm
+
   # Vendors this commit into a scratch project the way a consumer does, then proves --check catches drift.
   sync:
     name: Sync script (${{ matrix.os }})
