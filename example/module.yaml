@@ -1,0 +1,23 @@
+# Exercises every plugin in CI. No Apple target, so the whole check runs on Linux.
+product:
+  type: kmp/lib
+  platforms: [jvm, linuxX64, wasmJs]
+
+plugins:
+  abi:
+    enabled: true
+  detekt:
+    enabled: true
+  dokka:
+    enabled: true
+  kover:
+    enabled: true
+  lint:
+    enabled: true
+    licenseHeader: ../config/license-header.txt
+
+settings:
+  kotlin:
+    version: 2.5.0
+    explicitApi: strict
+    allWarningsAsErrors: true

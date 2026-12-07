@@ -1,0 +1,7 @@
+[versions]
+# The abi plugin reads klibs with the compiler's own ABI tools, so this moves with settings.kotlin.version.
+abi-tools = "2.5.0"
+
+[libraries]
+abi-tools = { module = "org.jetbrains.kotlin:abi-tools", version.ref = "abi-tools" }
+abi-tools-api = { module = "org.jetbrains.kotlin:abi-tools-api", version.ref = "abi-tools" }
