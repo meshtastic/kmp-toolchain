@@ -10,7 +10,7 @@ project vendors the sources at a tag or commit and checks them against a lock fi
 | `lint` | `./kotlin check lint`: ktlint (reads `.editorconfig`), a license header every file must open with, and test names Kotlin/Native accepts. `./kotlin do format` fixes formatting and stamps missing headers. |
 | `kover` | JVM coverage: `./kotlin do koverAgent`, then `./kotlin test -p jvm --jvm-args="$(cat build/kover/<module>.jvm-args)"`, then `./kotlin do koverReport` writes `build/kover/<module>.xml` and an HTML report. |
 | `dokka` | `./kotlin do dokka` writes HTML API docs for the module's common sources to `build/dokka/html`. |
-| `detekt` | `./kotlin check detekt`: JetBrains' detekt plugin from the Toolchain repo, vendored here unchanged (Apache-2.0). |
+| `detekt` | `./kotlin check detekt` over every `src*` and `test*` directory, so it needs no JVM target; `./kotlin do updateDetektBaseline`. With `formatting: true` it adds detekt's ktlint-based rules and `./kotlin do detektFormat` applies their fixes. Adapted from JetBrains' detekt plugin (Apache-2.0). |
 
 `./kotlin check` with no names also runs the tests, so name the checks you want: `./kotlin check abi lint detekt`.
 
@@ -41,6 +41,11 @@ plugins:
     enabled: true
   detekt:
     enabled: true
+    configFile: detekt/detekt.yml   # optional
+    buildUponDefaultConfig: true
+    baselineFile: detekt/baseline.xml  # the default, module-relative
+    includeTests: true              # the default
+    formatting: false               # the default
 ```
 
 The `abi` plugin reads `abi-tools` and `abi-tools-api` from your `gradle/libs.versions.toml`, at your Kotlin version.
@@ -56,4 +61,4 @@ project. Locally: `./kotlin build`, `./kotlin check -m example`, and the `kover`
 
 ## License
 
-GPL-3.0-or-later, except `plugins/detekt`, which keeps JetBrains' Apache-2.0 license.
+GPL-3.0-or-later, except `plugins/detekt`, adapted from JetBrains' Apache-2.0 plugin, which keeps that license.
