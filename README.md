@@ -6,7 +6,7 @@ project vendors the sources at a tag or commit and checks them against a lock fi
 
 | Plugin | What it adds |
 |---|---|
-| `abi` | `./kotlin check abi` compares the JVM and merged klib ABI dumps with `api/`; `./kotlin do updateAbi` writes them. Refuses to run when the build lacks a target the committed klib dump covers, since the Toolchain builds Apple targets only on macOS. |
+| `abi` | `./kotlin check abi` compares the ABI dumps with the committed ones, in KGP's layout (`api/<module>.api`, or `api/jvm/` and `api/android/` when the module has both, and `api/<module>.klib.api` merged over every klib target); `./kotlin do updateAbi` writes them. Refuses to run when the build lacks a target the committed klib dump covers, since the Toolchain builds Apple targets only on macOS. |
 | `lint` | `./kotlin check lint`: ktlint (reads `.editorconfig`), a license header every file must open with, and test names Kotlin/Native accepts. `./kotlin do format` fixes formatting and stamps missing headers. |
 | `kover` | JVM coverage: `./kotlin do koverAgent`, then `./kotlin test -p jvm --jvm-args="$(cat build/kover/<module>.jvm-args)"`, then `./kotlin do koverReport` writes `build/kover/<module>.xml` and an HTML report. |
 | `dokka` | `./kotlin do dokka` writes HTML API docs for the module's common sources to `build/dokka/html`. |
@@ -31,6 +31,8 @@ it in a module:
 plugins:
   abi:
     enabled: true
+    apiDir: api                                  # the default, module-relative
+    excludedAnnotations: [com.example.Internal]  # kept out of the dumps
   lint:
     enabled: true
     licenseHeader: ../config/license-header.txt  # `$YEAR` matches any year
