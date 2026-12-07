@@ -131,6 +131,9 @@ jobs:
             ln -s ../abi/module.yaml plugins/lint/link.yaml
             expect_fail "--check missed a symlink" --check
             rm plugins/lint/link.yaml
+            mv "$sync" "$tmp/sync-copy.sh" && ln -s "$tmp/sync-copy.sh" "$sync"
+            expect_fail "--check missed a symlinked sync script" --check
+            rm "$sync" && mv "$tmp/sync-copy.sh" "$sync"
           fi
           expect_fail "a re-sync naming fewer plugins went through" "$SHA" abi
           sed -i.orig '/^plugin lint$/d; /  plugins\/lint\//d' plugins/toolchain-plugins.lock && rm plugins/toolchain-plugins.lock.orig

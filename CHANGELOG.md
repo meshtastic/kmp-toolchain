@@ -15,6 +15,8 @@ All notable changes are documented here. The format is based on
 - dokka: each run starts from an empty output directory, so pages of removed declarations go.
 - detekt: `updateDetektBaseline` prints detekt's output when it fails, which names a bad config property.
 - lint: a commented-out test name is no longer checked as a declaration.
+- abi: with `additionsAllowed`, a `// Targets:` line on the first declaration no longer replaces the dump's targets.
+- sync: `--check` rejects a symlinked sync script, as it does a symlinked plugin file.
 
 ## [0.1.1] - 2026-12-07
 
