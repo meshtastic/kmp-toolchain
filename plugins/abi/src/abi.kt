@@ -74,7 +74,8 @@ fun dumpAbi(
     val missing = baselineTargets(apiDir(settings, moduleDir).resolve(klibName)) - klibs.keys
     check(missing.isEmpty()) {
         "the build has no klib for ${missing.sorted().joinToString()}, which $klibName covers. Run `./kotlin build` on " +
-            "macOS first; to drop a target on purpose, delete $klibName and run `./kotlin do updateAbi`."
+            "macOS first. To drop a target on purpose, run `./kotlin clean` and `./kotlin build` on macOS, so no stale klib " +
+            "of it remains, then delete $klibName and run `./kotlin do updateAbi`."
     }
     if (klibs.isNotEmpty()) {
         val merged = tools.createKlibDump()
@@ -193,6 +194,8 @@ internal fun removedDeclarations(baseline: String, built: String): List<String> 
 fun updateAbi(settings: Settings, moduleName: String, @Input builtDir: Path, moduleDir: String) {
     val apiDir = apiDir(settings, moduleDir)
     val built = dumps(builtDir, moduleName)
+    // An empty dump means nothing was built, not that the module has no API: keep the committed baselines.
+    check(built.isNotEmpty()) { "no ABI was dumped for $moduleName: run `./kotlin build` first" }
     ownedDumps(moduleName).filter { it !in built }.forEach { apiDir.resolve(it).deleteIfExists() }
     built.forEach { (name, file) ->
         val target = apiDir.resolve(name)

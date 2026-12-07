@@ -9,6 +9,12 @@ All notable changes are documented here. The format is based on
 ### Fixed
 
 - detekt: with `formatting: true`, the formatting rules run again. They took no defaults, so none of them were active.
+- abi: `updateAbi` refuses to run when nothing was dumped, instead of deleting the committed baselines; dropping a
+  target now says to clean and rebuild first.
+- kover: the report applies `includes` and `excludes`, so an excluded class no longer counts as uncovered.
+- dokka: each run starts from an empty output directory, so pages of removed declarations go.
+- detekt: `updateDetektBaseline` prints detekt's output when it fails, which names a bad config property.
+- lint: a commented-out test name is no longer checked as a declaration.
 
 ## [0.1.1] - 2026-12-07
 
