@@ -49,10 +49,13 @@ jobs:
         run: |
           # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
           ./kotlin do koverReport -m example
+          mkdir -p build/dokka/example && touch build/dokka/example/stale.html
           # shellcheck disable=SC1010
           ./kotlin do dokka -m example
           test -s build/kover/example.xml
           test -s build/dokka/example/index.html
+          if grep -q Unmeasured build/kover/example.xml; then echo "::error::the report kept a class Kover excludes"; exit 1; fi
+          if [ -e build/dokka/example/stale.html ]; then echo "::error::dokka kept a page from an earlier run"; exit 1; fi
 
       # additionsAllowed lets a dump gain declarations but not lose one, on any target.
       - name: abi additionsAllowed catches removals
@@ -128,6 +131,9 @@ jobs:
             ln -s ../abi/module.yaml plugins/lint/link.yaml
             expect_fail "--check missed a symlink" --check
             rm plugins/lint/link.yaml
+            mv "$sync" "$tmp/sync-copy.sh" && ln -s "$tmp/sync-copy.sh" "$sync"
+            expect_fail "--check missed a symlinked sync script" --check
+            rm "$sync" && mv "$tmp/sync-copy.sh" "$sync"
           fi
           expect_fail "a re-sync naming fewer plugins went through" "$SHA" abi
           sed -i.orig '/^plugin lint$/d; /  plugins\/lint\//d' plugins/toolchain-plugins.lock && rm plugins/toolchain-plugins.lock.orig

@@ -12,6 +12,7 @@ plugins:
     enabled: true
   kover:
     enabled: true
+    excludes: [org.meshtastic.example.Unmeasured]
   lint:
     enabled: true
     licenseHeader: ../config/license-header.txt
