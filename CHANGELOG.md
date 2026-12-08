@@ -6,6 +6,8 @@ All notable changes are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-07
+
 ### Fixed
 
 - detekt: with `formatting: true`, the formatting rules run again. They took no defaults, so none of them were active.
@@ -40,6 +42,7 @@ All notable changes are documented here. The format is based on
 - `detekt`: every source and test directory, opt-in formatting rules, `test@*` exemptions in the defaults.
 - `scripts/sync-toolchain-plugins.sh`: vendors plugins at a tag with a lock; `--check` and `--verify`.
 
-[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/meshtastic/toolchain-plugins/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/meshtastic/toolchain-plugins/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/meshtastic/toolchain-plugins/releases/tag/v0.1.0
