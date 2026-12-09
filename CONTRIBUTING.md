@@ -6,7 +6,7 @@ Plugins live in `plugins/<id>/`: `module.yaml`, `plugin.yaml` and `src/`. Consum
 plugin must work for any consumer, not one repo.
 
 - Keep settings backward compatible within a minor release. A renamed or removed setting or command is a breaking
-  change: say so in `CHANGELOG.md`.
+  change: say so in a `breaking` changelog fragment.
 - Give `example/` (a KMP module with jvm, linuxX64 and wasmJs) or `example-jvm/` (a JVM-only module) a case that
   fails without the change, or add one to CI's steps.
 - Document a new setting or command in the README, with its default.
@@ -29,7 +29,7 @@ Run the checks locally:
 ## Commits and pull requests
 
 Conventional Commits (`fix(abi): ...`, `feat(lint): ...`). Pull requests squash into `main` through the merge queue
-once CI passes. Add an entry under `## [Unreleased]` in `CHANGELOG.md` for anything a consumer notices.
+once CI passes. For anything a consumer notices, add a `changelog.d/<name>.<section>.md` fragment and never edit `CHANGELOG.md`; `<name>` is the PR number or a short slug and `<section>` is `breaking`, `added`, `changed`, `deprecated`, `removed`, `fixed` or `security`. [`changelog.d/README.md`](changelog.d/README.md) has the format, and `scripts/changelog.sh check|preview|fold` validate, show and apply the fragments.
 
 ## Releasing
 
