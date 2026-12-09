@@ -3,7 +3,7 @@
 A release is a tag. Consumers vendor plugins at a tag, and each consumer's nightly `toolchain-plugins-update`
 workflow opens a pull request when a newer one exists.
 
-1. Move the `## [Unreleased]` entries in `CHANGELOG.md` under a new version heading, in a pull request.
+1. In a pull request, run `scripts/changelog.sh cut X.Y.Z`, which folds the `changelog.d/` fragments into `## [Unreleased]` and moves it under a new version heading.
 2. Once it merges and CI on `main` is green, tag that commit:
 
    ```sh

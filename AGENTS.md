@@ -16,7 +16,7 @@ is the consumer contract.
 
 - Consumers copy `plugins/<id>/` byte for byte and verify it, so every file there ships. Nothing repo-specific
   goes in a plugin.
-- A setting or command rename breaks consumers: keep the old one or record the break in `CHANGELOG.md`.
+- A setting or command rename breaks consumers: keep the old one or record the break in a `breaking` fragment in `changelog.d/` (never edit `CHANGELOG.md` in a PR).
 - Plugin references expose no klib or Android artifacts, so `abi` reads the Toolchain's `build/tasks` directories;
   check its directory filters against a real build when the Toolchain changes.
 - Prove a change with a case in an example module that fails without it.
