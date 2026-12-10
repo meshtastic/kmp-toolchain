@@ -2,19 +2,19 @@
 
 ## Changing a plugin
 
-Plugins live in `plugins/<id>/`: `module.yaml`, `plugin.yaml` and `src/`. Consumers vendor them unchanged, so a
+Plugins live in `plugins/<id>/`: `module.yaml`, `plugin.yaml`, and `src/`. Consumers vendor them unchanged, so a
 plugin must work for any consumer, not one repo.
 
 - Keep settings backward compatible within a minor release. A renamed or removed setting or command is a breaking
   change: say so in a `breaking` changelog fragment.
-- Give `example/` (a KMP module with jvm, linuxX64 and wasmJs) or `example-jvm/` (a JVM-only module) a case that
+- Give `example/` (a KMP module with jvm, linuxX64, and wasmJs) or `example-jvm/` (a JVM-only module) a case that
   fails without the change, or add one to CI's steps.
 - Document a new setting or command in the README, with its default.
 - Tool versions in `plugin.yaml` are bumped by Renovate. Tool jars are resolved from Maven, never committed.
 
 Run the checks locally:
 
-```sh
+```shell
 ./kotlin build
 ./kotlin check abi lint detekt sqldelight -m example -m example-jvm
 ./kotlin do koverAgent -m example
@@ -23,7 +23,7 @@ Run the checks locally:
 ./kotlin do dokka -m example
 ```
 
-`./kotlin check` with no names also runs the tests. The sync script is tested in CI on Linux, macOS and Windows;
+`./kotlin check` with no names also runs the tests. The sync script is tested in CI on Linux, macOS, and Windows;
 `shellcheck scripts/sync-toolchain-plugins.sh` covers it locally.
 
 ## Commits and pull requests

@@ -8,8 +8,8 @@
   on this repo, or
 - Email the Meshtastic security address (see [meshtastic.org](https://meshtastic.org)).
 
-We aim to acknowledge reports within 5 business days and to ship a fix or mitigation within 90 days, depending on
-severity. You will be credited in the advisory unless you prefer to remain anonymous.
+Maintainers aim to acknowledge reports within 5 business days and to ship a fix or mitigation within 90 days, depending on
+severity. You'll be credited in the advisory unless you prefer to remain anonymous.
 
 ## Supported versions
 
@@ -30,4 +30,4 @@ those upstream.
 
 ## Disclosure
 
-After a fix ships, we publish the advisory with a CVE ID where applicable. Coordinated disclosure is preferred.
+After a fix ships, Meshtastic publishes the advisory with a CVE ID where applicable. Coordinated disclosure is preferred.

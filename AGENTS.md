@@ -14,10 +14,10 @@ they pin by commit. Read the README first: it is the consumer contract.
 - `scripts/sync-toolchain-plugins.sh`: what consumers run to vendor plugins and check the lock.
 - `actions/<name>/`: composite actions the Kotlin repos use at a pinned commit. `actions/changelog/changelog.sh` is the
   source of every repo's `scripts/changelog.sh`, this repo's included: change it there and copy it over.
-- `.github/workflows/prepare-release.yml`, `toolchain-update.yml` and `toolchain-plugins-update.yml` are reusable
+- `.github/workflows/prepare-release.yml`, `toolchain-update.yml`, and `toolchain-plugins-update.yml` are reusable
   (`workflow_call`); `update-toolchain.yml` is this repo's own nightly caller.
 - `.github/workflows/ci.yml`: the plugins against the examples, the action scripts' cases, and the sync script on
-  Linux, macOS and Windows. It uses the actions by local path, so a change to one is tested at head.
+  Linux, macOS, and Windows. It uses the actions by local path, so a change to one is tested at head.
 
 ## Rules
 
@@ -34,10 +34,11 @@ they pin by commit. Read the README first: it is the consumer contract.
 
 ## Commands
 
-```sh
+```shell
 ./kotlin build
 ./kotlin check abi lint detekt sqldelight -m example -m example-jvm
 ./kotlin do updateAbi -m example      # after a deliberate change to the example's API
 shellcheck actions/*/*.sh scripts/*.sh
-actions/changelog/test.sh && actions/ci-scope/test.sh
+actions/changelog/test.sh
+actions/ci-scope/test.sh
 ```
