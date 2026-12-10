@@ -4,7 +4,7 @@
 
 **Do not open a public GitHub issue.** Instead:
 
-- File a private [GitHub Security Advisory](https://github.com/meshtastic/toolchain-plugins/security/advisories/new)
+- File a private [GitHub Security Advisory](https://github.com/meshtastic/kmp-toolchain/security/advisories/new)
   on this repo, or
 - Email the Meshtastic security address (see [meshtastic.org](https://meshtastic.org)).
 

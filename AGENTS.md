@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Kotlin Toolchain (`./kotlin`) plugins that Meshtastic's Kotlin repos vendor. Read the README first: it
-is the consumer contract.
+Kotlin Toolchain (`./kotlin`) plugins that Meshtastic's Kotlin repos vendor, and the CI actions and reusable workflows
+they pin by commit. Read the README first: it is the consumer contract.
 
 ## Layout
 
@@ -12,7 +12,12 @@ is the consumer contract.
 - `example/` (KMP: jvm, linuxX64, wasmJs) and `example-jvm/` (JVM only): the modules CI runs every plugin against.
   `example/api/` holds the committed dumps and `example/sqldelight/` the database the `sqldelight` plugin compiles.
 - `scripts/sync-toolchain-plugins.sh`: what consumers run to vendor plugins and check the lock.
-- `.github/workflows/ci.yml`: the plugins against the examples, and the sync script on Linux, macOS and Windows.
+- `actions/<name>/`: composite actions the Kotlin repos use at a pinned commit. `actions/changelog/changelog.sh` is the
+  source of every repo's `scripts/changelog.sh`, this repo's included: change it there and copy it over.
+- `.github/workflows/prepare-release.yml`, `toolchain-update.yml` and `toolchain-plugins-update.yml` are reusable
+  (`workflow_call`); `update-toolchain.yml` is this repo's own nightly caller.
+- `.github/workflows/ci.yml`: the plugins against the examples, the action scripts' cases, and the sync script on
+  Linux, macOS and Windows. It uses the actions by local path, so a change to one is tested at head.
 
 ## Rules
 
@@ -23,6 +28,8 @@ is the consumer contract.
   check its directory filters against a real build when the Toolchain changes.
 - Prove a change with a case in an example module that fails without it.
 - The sync script runs under bash 3.2 (macOS) and Git Bash (Windows): no bash 4 features, `shellcheck` clean.
+- An action or reusable workflow is an interface too: consumers pin a commit, so a renamed input or output breaks them
+  at their next pin bump. A script change gets a case in its `test.sh` that fails without it.
 - Never move or delete a tag; see `RELEASING.md`.
 
 ## Commands
@@ -31,5 +38,6 @@ is the consumer contract.
 ./kotlin build
 ./kotlin check abi lint detekt sqldelight -m example -m example-jvm
 ./kotlin do updateAbi -m example      # after a deliberate change to the example's API
-shellcheck scripts/sync-toolchain-plugins.sh
+shellcheck actions/*/*.sh scripts/*.sh
+actions/changelog/test.sh && actions/ci-scope/test.sh
 ```

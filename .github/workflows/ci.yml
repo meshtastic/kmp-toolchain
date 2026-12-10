@@ -26,10 +26,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check the changelog tooling
-        uses: meshtastic/.github/actions/changelog@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: ./actions/changelog
 
       - name: Kotlin Toolchain setup
-        uses: meshtastic/.github/actions/kotlin-toolchain-setup@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: ./actions/kotlin-toolchain-setup
 
       - name: Build every module
         run: ./kotlin build
@@ -43,7 +43,7 @@ jobs:
           ./kotlin do koverAgent -m example
 
       - name: Tests (JVM with Kover, Wasm, linuxX64)
-        uses: meshtastic/.github/actions/kotlin-toolchain-test@5220aa317452b44d0a9f92ebe89ca412e35a920c # master
+        uses: ./actions/kotlin-toolchain-test
         with:
           title: "example: JVM, Wasm, linuxX64"
           args: -m example -p jvm -p wasmJs -p linuxX64 --jvm-args="$(cat build/kover/example.jvm-args)"
@@ -128,6 +128,22 @@ jobs:
           # shellcheck disable=SC1010 # `do` is the Toolchain's command, not a loop keyword
           ./kotlin do detektFormat -m example-jvm
           ./kotlin check detekt -m example-jvm
+
+  # The scripts behind the shared actions, against scratch repos.
+  actions:
+    name: Shared action scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: shellcheck
+        run: shellcheck actions/*/*.sh scripts/*.sh
+
+      - name: changelog.sh and scope.sh cases
+        run: |
+          actions/changelog/test.sh
+          actions/ci-scope/test.sh
 
   # Vendors this commit into a scratch project the way a consumer does, then proves --check catches drift.
   sync:
