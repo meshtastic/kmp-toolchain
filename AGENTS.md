@@ -5,10 +5,10 @@ is the consumer contract.
 
 ## Layout
 
-- `plugins/<id>/`: one plugin each (`abi`, `lint`, `kover`, `dokka`, `detekt`). `detekt` is adapted from
+- `plugins/<id>/`: one plugin each (`abi`, `lint`, `kover`, `dokka`, `detekt`, `sqldelight`). `detekt` is adapted from
   JetBrains' Apache-2.0 plugin and keeps that license; the rest are GPL-3.0-or-later.
 - `example/` (KMP: jvm, linuxX64, wasmJs) and `example-jvm/` (JVM only): the modules CI runs every plugin against.
-  `example/api/` holds the committed dumps.
+  `example/api/` holds the committed dumps and `example/sqldelight/` the database the `sqldelight` plugin compiles.
 - `scripts/sync-toolchain-plugins.sh`: what consumers run to vendor plugins and check the lock.
 - `.github/workflows/ci.yml`: the plugins against the examples, and the sync script on Linux, macOS and Windows.
 
@@ -27,7 +27,7 @@ is the consumer contract.
 
 ```sh
 ./kotlin build
-./kotlin check abi lint detekt -m example -m example-jvm
+./kotlin check abi lint detekt sqldelight -m example -m example-jvm
 ./kotlin do updateAbi -m example      # after a deliberate change to the example's API
 shellcheck scripts/sync-toolchain-plugins.sh
 ```

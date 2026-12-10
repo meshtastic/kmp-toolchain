@@ -51,7 +51,7 @@ fun dumpAbi(
 ) {
     if (outDir.exists()) outDir.deleteRecursively()
     outDir.createDirectories()
-    val filters = AbiFilters(emptySet(), emptySet(), emptySet(), settings.excludedAnnotations.toSet())
+    val filters = AbiFilters(emptySet(), settings.excludedNames.toSet(), emptySet(), settings.excludedAnnotations.toSet())
 
     fun jar(task: String): Path? {
         val dir = buildTasksDir.resolve("_${moduleName}_$task").takeIf { it.isDirectory() } ?: return null

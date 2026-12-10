@@ -6,6 +6,7 @@ modules:
   - plugins/dokka
   - plugins/kover
   - plugins/lint
+  - plugins/sqldelight
 
 plugins:
   - ./plugins/abi
@@ -13,3 +14,4 @@ plugins:
   - ./plugins/dokka
   - ./plugins/kover
   - ./plugins/lint
+  - ./plugins/sqldelight

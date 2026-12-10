@@ -34,8 +34,8 @@ jobs:
       - name: Build every module
         run: ./kotlin build
 
-      - name: Checks (abi, lint, detekt)
-        run: ./kotlin check abi lint detekt -m example -m example-jvm
+      - name: Checks (abi, lint, detekt, sqldelight)
+        run: ./kotlin check abi lint detekt sqldelight -m example -m example-jvm
 
       - name: Kover agent
         run: |
@@ -59,6 +59,32 @@ jobs:
           test -s build/dokka/example/index.html
           if grep -q Unmeasured build/kover/example.xml; then echo "::error::the report kept a class Kover excludes"; exit 1; fi
           if [ -e build/dokka/example/stale.html ]; then echo "::error::dokka kept a page from an earlier run"; exit 1; fi
+
+      # The sqldelight check compares what the migrations build with what the .sq files declare.
+      - name: sqldelight catches a broken migration and a missing snapshot
+        run: |
+          set -u
+          db=example/sqldelight/databases
+          sed -i 's/pinned/starred/' "$db/1.sqm"
+          if ./kotlin check sqldelight -m example; then echo "::error::a migration that adds the wrong column passed"; exit 1; fi
+          git checkout -- "$db/1.sqm"
+          mv "$db/1.db" "$RUNNER_TEMP/1.db"
+          if ./kotlin check sqldelight -m example; then echo "::error::verifyMigrations passed with no schema snapshot"; exit 1; fi
+          mv "$RUNNER_TEMP/1.db" "$db/1.db"
+          # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
+          ./kotlin do generateSqlDelightSchema -m example
+          test -s "$db/2.db"
+          ./kotlin check sqldelight -m example
+          rm "$db/2.db"
+
+      # Without the name filter the classes SQLDelight generates are public API.
+      - name: abi excludedNames keeps the generated database out of the dumps
+        run: |
+          set -u
+          sed -i '/excludedNames/d' example/module.yaml
+          if ./kotlin check abi -m example; then echo "::error::the dumps ignored classes no name filter excludes"; exit 1; fi
+          git checkout -- example/module.yaml
+          ./kotlin check abi -m example
 
       # additionsAllowed lets a dump gain declarations but not lose one, on any target.
       - name: abi additionsAllowed catches removals
