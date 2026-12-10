@@ -5,3 +5,7 @@ public final class org/meshtastic/example/Greeter {
 	public final fun greet (Ljava/lang/String;)Ljava/lang/String;
 }
 
+public final class org/meshtastic/example/NotesKt {
+	public static final fun createNoteSchema (Lapp/cash/sqldelight/db/SqlDriver;)V
+}
+

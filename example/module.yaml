@@ -16,6 +16,7 @@ plugins:
     enabled: true
   dokka:
     enabled: true
+    includes: [Module.md]
   kover:
     enabled: true
     excludes: [org.meshtastic.example.Unmeasured]

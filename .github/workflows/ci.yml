@@ -54,9 +54,11 @@ jobs:
           ./kotlin do koverReport -m example
           mkdir -p build/dokka/example && touch build/dokka/example/stale.html
           # shellcheck disable=SC1010
-          ./kotlin do dokka -m example
+          ./kotlin do dokka -m example > "$RUNNER_TEMP/dokka.log" 2>&1 || { cat "$RUNNER_TEMP/dokka.log"; exit 1; }
           test -s build/kover/example.xml
           test -s build/dokka/example/index.html
+          if grep -q 'is unresolved' "$RUNNER_TEMP/dokka.log"; then echo "::error::dokka read the sources without the module's classpath"; exit 1; fi
+          grep -q 'The module the plugins check in CI' build/dokka/example/index.html || { echo "::error::dokka left out Module.md"; exit 1; }
           if grep -q Unmeasured build/kover/example.xml; then echo "::error::the report kept a class Kover excludes"; exit 1; fi
           if [ -e build/dokka/example/stale.html ]; then echo "::error::dokka kept a page from an earlier run"; exit 1; fi
 
