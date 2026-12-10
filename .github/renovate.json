@@ -50,6 +50,11 @@
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["/^org\\.jetbrains\\.kotlinx:kover-/"],
       "groupName": "kover"
+    },
+    {
+      "description": "kover-cli 1.0.715 is a stray 2023 publish with no matching agent, so the CLI stays on the agent's 0.x line.",
+      "matchPackageNames": ["org.jetbrains.kotlinx:kover-cli"],
+      "allowedVersions": "(,1.0)"
     }
   ]
 }
