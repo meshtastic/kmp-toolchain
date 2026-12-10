@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Kotlin Toolchain (`./kotlin`, not Gradle) plugins that Meshtastic's Kotlin repos vendor. Read the README first: it
+Kotlin Toolchain (`./kotlin`) plugins that Meshtastic's Kotlin repos vendor. Read the README first: it
 is the consumer contract.
 
 ## Layout
