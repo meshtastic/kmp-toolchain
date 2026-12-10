@@ -14,7 +14,8 @@ interface Settings {
     /**
      * Classes whose fully qualified name matches any of these stay out of the dumps. `**` matches any run of
      * characters, `*` any run without a dot and `?` one character, as in KGP's `filters.exclude.byNames`:
-     * `**.internal.**` drops every class in an `internal` package.
+     * `**.internal.**` drops every class in an `internal` package below another package, and `internal.**` those of
+     * a root package named `internal`. The klib dump also drops a top-level function whose qualified name matches.
      */
     val excludedNames: List<String> get() = emptyList()
 

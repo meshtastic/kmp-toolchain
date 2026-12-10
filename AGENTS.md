@@ -7,6 +7,8 @@ is the consumer contract.
 
 - `plugins/<id>/`: one plugin each (`abi`, `lint`, `kover`, `dokka`, `detekt`, `sqldelight`). `detekt` is adapted from
   JetBrains' Apache-2.0 plugin and keeps that license; the rest are GPL-3.0-or-later.
+  `plugins/sqldelight/src/app/cash/sqldelight/core/` is SQLDelight's own code, copied unchanged: never edit it, and
+  copy it again when the catalog's `sqldelight` version moves (`plugins/sqldelight/THIRD_PARTY.md`).
 - `example/` (KMP: jvm, linuxX64, wasmJs) and `example-jvm/` (JVM only): the modules CI runs every plugin against.
   `example/api/` holds the committed dumps and `example/sqldelight/` the database the `sqldelight` plugin compiles.
 - `scripts/sync-toolchain-plugins.sh`: what consumers run to vendor plugins and check the lock.

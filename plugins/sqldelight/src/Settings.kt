@@ -15,7 +15,10 @@ interface Settings {
     /** Generate suspending queries, for drivers that are asynchronous. */
     val generateAsync: Boolean get() = false
 
-    /** Take the schema from the `.sqm` migrations instead of the `CREATE` statements in `.sq` files. */
+    /**
+     * Take the schema from the `.sqm` migrations instead of the `CREATE` statements in `.sq` files. The check and
+     * `generateSqlDelightSchema` have nothing to compare then, as in the Gradle plugin, which registers neither task.
+     */
     val deriveSchemaFromMigrations: Boolean get() = false
 
     val treatNullAsUnknownForEquality: Boolean get() = false
@@ -26,8 +29,8 @@ interface Settings {
     val codegenExcludedColumns: List<String> get() = emptyList()
 
     /**
-     * Fail the build when the migrations do not cover the schema, and the check when no `.db` snapshot exists. The
-     * check compares every snapshot it finds whether or not this is set.
+     * Compile the `.sqm` migrations with the build, so an error in one fails it, and fail the check when no `.db`
+     * snapshot exists. The check compares every snapshot it finds whether or not this is set.
      */
     val verifyMigrations: Boolean get() = false
 

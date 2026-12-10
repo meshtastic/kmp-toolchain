@@ -7,7 +7,7 @@ pluginInfo:
 # From the consumer's catalog, so the compiler moves with the SQLDelight runtime the module depends on. The dialect on
 # this classpath is the one the compiler uses.
 dependencies:
-  - $libs.sqldelight.gradle.plugin
+  - $libs.sqldelight.compiler
   - $libs.sqldelight.dialect
   - $libs.sqldelight.migrations
   - $libs.sqldelight.migration.env

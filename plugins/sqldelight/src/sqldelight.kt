@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Migration verification and schema snapshots follow VerifyMigrationTask and GenerateSchemaTask of SQLDelight's Gradle
-// plugin (Copyright Square, Inc., Apache-2.0), so a module gets the same verdicts from either build.
+// plugin (Copyright Square, Inc., Apache-2.0), so a module gets the same verdicts from either build. The compiler
+// environment under app/cash/sqldelight/core is that plugin's own, copied unchanged: see THIRD_PARTY.md.
 package org.meshtastic.toolchain.sqldelight
 
 import app.cash.sqldelight.core.SqlDelightCompilationUnit
@@ -29,6 +30,7 @@ import java.util.logging.Logger
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createDirectories
 import kotlin.io.path.deleteIfExists
+import kotlin.io.path.moveTo
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.isDirectory
 
@@ -92,10 +94,11 @@ private fun loadSqliteDriver() {
 fun generateSqlDelight(settings: Settings, @Input sqlDir: Path, moduleName: String, @Output out: Path) {
     out.deleteRecursively()
     out.createDirectories()
-    val environment = environment(settings, sqlDir, moduleName, out)
-    val status = environment.generateSqlDelightFiles { }
-    if (status is SqlDelightEnvironment.CompilationStatus.Failure) {
-        error("SQLDelight failed with dialect ${environment.dialect::class.qualifiedName}:\n" + status.errors.joinToString("\n"))
+    environment(settings, sqlDir, moduleName, out).use { environment ->
+        val status = environment.generateSqlDelightFiles { }
+        if (status is SqlDelightEnvironment.CompilationStatus.Failure) {
+            error("SQLDelight failed with dialect ${environment.dialect::class.qualifiedName}:\n" + status.errors.joinToString("\n"))
+        }
     }
 }
 
@@ -103,10 +106,17 @@ fun generateSqlDelight(settings: Settings, @Input sqlDir: Path, moduleName: Stri
  * Applies the migrations to every `.db` snapshot and fails when the result differs from the schema the `.sq` files
  * declare, or when the migration versions have a gap.
  */
-@OptIn(ExperimentalPathApi::class)
 @TaskAction(executionAvoidance = ExecutionAvoidance.Disabled)
 fun verifySqlDelightMigrations(settings: Settings, @Input sqlDir: Path, moduleName: String, @Output workDir: Path) {
-    val environment = environment(settings, sqlDir, moduleName, workDir.resolve("generated"))
+    if (settings.deriveSchemaFromMigrations) {
+        println("sqldelight: the schema derives from the migrations, so there is nothing to verify them against; skipped")
+        return
+    }
+    environment(settings, sqlDir, moduleName, workDir.resolve("generated")).use { verify(it, settings, sqlDir, moduleName, workDir) }
+}
+
+@OptIn(ExperimentalPathApi::class)
+private fun verify(environment: SqlDelightEnvironment, settings: Settings, sqlDir: Path, moduleName: String, workDir: Path) {
     if (!environment.dialect.isSqlite) {
         println("sqldelight: migrations are verified for SQLite dialects only; skipped")
         return
@@ -156,7 +166,7 @@ private fun queryFiles(environment: SqlDelightEnvironment): List<SqlDelightQueri
 
 /** The schema of [snapshot] after every migration from its version on, run against a copy. */
 private fun migratedSchema(environment: SqlDelightEnvironment, snapshot: File, workDir: Path): CatalogDatabase {
-    val version = snapshot.nameWithoutExtension.toInt()
+    val version = snapshot.nameWithoutExtension.toLong()
     val copy = snapshot.copyTo(workDir.resolve(snapshot.name).toFile(), overwrite = true)
     val statements = ArrayList<CatalogDatabase.InitStatement>()
     environment.forMigrationFiles { migration ->
@@ -174,18 +184,29 @@ private fun migratedSchema(environment: SqlDelightEnvironment, snapshot: File, w
 /** Writes `<version>.db`, the snapshot a later migration is verified against, where version is the newest migration's plus one. */
 @TaskAction(executionAvoidance = ExecutionAvoidance.Disabled)
 fun generateSqlDelightSchema(settings: Settings, @Input sqlDir: Path, moduleName: String, moduleDir: String) {
-    val outDir = Path.of(moduleDir).resolve(settings.schemaOutputDir).normalize()
-    val environment = environment(settings, sqlDir, moduleName, outDir)
-    loadSqliteDriver()
-    var version = 1L
-    environment.forMigrationFiles { migration -> version = maxOf(version, migration.version + 1) }
-    outDir.createDirectories()
-    val snapshot = outDir.resolve("$version.db")
-    snapshot.deleteIfExists()
-    DriverManager.getConnection("jdbc:sqlite:$snapshot").use { connection ->
-        queryFiles(environment).forInitializationStatements(environment.dialect.allowsReferenceCycles) { sql ->
-            connection.prepareStatement(sql).use { it.execute() }
-        }
+    check(!settings.deriveSchemaFromMigrations) {
+        "generateSqlDelightSchema has nothing to snapshot with deriveSchemaFromMigrations: the migrations are the schema"
     }
-    println("wrote $snapshot")
+    val outDir = Path.of(moduleDir).resolve(settings.schemaOutputDir).normalize()
+    environment(settings, sqlDir, moduleName, outDir).use { environment ->
+        loadSqliteDriver()
+        var version = 1L
+        environment.forMigrationFiles { migration -> version = maxOf(version, migration.version + 1) }
+        outDir.createDirectories()
+        val snapshot = outDir.resolve("$version.db")
+        // Written beside the snapshot and moved over it, so a failing statement leaves the committed one alone.
+        val draft = outDir.resolve("$version.db.tmp")
+        draft.deleteIfExists()
+        try {
+            DriverManager.getConnection("jdbc:sqlite:$draft").use { connection ->
+                queryFiles(environment).forInitializationStatements(environment.dialect.allowsReferenceCycles) { sql ->
+                    connection.prepareStatement(sql).use { it.execute() }
+                }
+            }
+            draft.moveTo(snapshot, overwrite = true)
+        } finally {
+            draft.deleteIfExists()
+        }
+        println("wrote $snapshot")
+    }
 }

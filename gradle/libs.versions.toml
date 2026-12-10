@@ -10,7 +10,7 @@ sql-psi = "0.8.1"
 abi-tools = { module = "org.jetbrains.kotlin:abi-tools", version.ref = "abi-tools" }
 abi-tools-api = { module = "org.jetbrains.kotlin:abi-tools-api", version.ref = "abi-tools" }
 sqldelight-runtime = { module = "app.cash.sqldelight:runtime", version.ref = "sqldelight" }
-sqldelight-gradle-plugin = { module = "app.cash.sqldelight:gradle-plugin", version.ref = "sqldelight" }
+sqldelight-compiler = { module = "app.cash.sqldelight:core", version.ref = "sqldelight" }
 sqldelight-dialect = { module = "app.cash.sqldelight:sqlite-3-18-dialect", version.ref = "sqldelight" }
 sqldelight-migrations = { module = "app.cash.sqldelight:migrations", version.ref = "sqldelight" }
 sqldelight-migration-env = { module = "app.cash.sqldelight:migration-env", version.ref = "sqldelight" }

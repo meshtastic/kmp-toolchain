@@ -28,7 +28,7 @@
       "automerge": false
     },
     {
-      "description": "HOLD: the sqldelight plugin compiles against SQLDelight's compiler and the sql-psi that release builds against, so they move in one PR a human merges.",
+      "description": "HOLD: the sqldelight plugin compiles against SQLDelight's compiler and the sql-psi that release builds against, so they move in one PR a human merges, which also copies plugins/sqldelight/src/app/cash/sqldelight/core again from the new tag.",
       "matchPackageNames": ["/^app\\.cash\\.sqldelight:/", "/^dev\\.lysine\\.sql-psi:/"],
       "groupName": "sqldelight",
       "automerge": false

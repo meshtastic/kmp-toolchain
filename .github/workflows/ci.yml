@@ -61,17 +61,30 @@ jobs:
           if [ -e build/dokka/example/stale.html ]; then echo "::error::dokka kept a page from an earlier run"; exit 1; fi
 
       # The sqldelight check compares what the migrations build with what the .sq files declare.
-      - name: sqldelight catches a broken migration and a missing snapshot
+      - name: sqldelight catches a broken migration, a version gap and a missing snapshot
         run: |
           set -u
           db=example/sqldelight/databases
+          # Passes only when the command fails with the message of the case under test.
+          refused() {
+            what=$1 message=$2; shift 2
+            if out=$(./kotlin "$@" 2>&1); then echo "::error::$what passed"; exit 1; fi
+            grep -qF "$message" <<<"$out" || { echo "$out"; echo "::error::$what failed for another reason"; exit 1; }
+          }
           sed -i 's/pinned/starred/' "$db/1.sqm"
-          if ./kotlin check sqldelight -m example; then echo "::error::a migration that adds the wrong column passed"; exit 1; fi
+          refused "a migration that adds the wrong column" "Error migrating from 1.db" check sqldelight -m example
           git checkout -- "$db/1.sqm"
+          echo "UPDATE note SET pinned = pinned;" > "$db/3.sqm"
+          refused "a gap in the migration versions" "Gap in migrations detected" check sqldelight -m example
+          rm "$db/3.sqm"
           mv "$db/1.db" "$RUNNER_TEMP/1.db"
-          if ./kotlin check sqldelight -m example; then echo "::error::verifyMigrations passed with no schema snapshot"; exit 1; fi
+          refused "verifyMigrations with no schema snapshot" "needs a .db snapshot" check sqldelight -m example
           mv "$RUNNER_TEMP/1.db" "$db/1.db"
+          sed -i 's/^    verifyMigrations: true$/&\n    deriveSchemaFromMigrations: true/' example/module.yaml
           # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
+          refused "a snapshot of a schema the migrations derive" "nothing to snapshot" do generateSqlDelightSchema -m example
+          git checkout -- example/module.yaml
+          # shellcheck disable=SC1010
           ./kotlin do generateSqlDelightSchema -m example
           test -s "$db/2.db"
           ./kotlin check sqldelight -m example
