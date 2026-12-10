@@ -1,4 +1,4 @@
-# toolchain-plugins
+# kmp-toolchain
 
 [Kotlin Toolchain](https://github.com/JetBrains/kotlin-toolchain) plugins shared by Meshtastic's Kotlin repos. The
 Toolchain cannot consume a published plugin yet ([KTC-4871](https://youtrack.jetbrains.com/issue/KTC-4871)), so a
@@ -19,10 +19,10 @@ Toolchain version in this repo's `kotlin` wrapper and the Kotlin version in `exa
 ## Use
 
 From the directory that holds your `project.yaml`, with `<tag>` the
-[latest release](https://github.com/meshtastic/toolchain-plugins/tags):
+[latest release](https://github.com/meshtastic/kmp-toolchain/tags):
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/meshtastic/toolchain-plugins/<tag>/scripts/sync-toolchain-plugins.sh
+curl -fsSLO https://raw.githubusercontent.com/meshtastic/kmp-toolchain/<tag>/scripts/sync-toolchain-plugins.sh
 bash sync-toolchain-plugins.sh <tag> abi lint kover dokka detekt sqldelight && rm sync-toolchain-plugins.sh
 ```
 
@@ -87,6 +87,53 @@ install, so the script and lock format move together. Name every vendored plugin
 first. In CI, `--check` fails when a vendored file is changed, added, missing or a symlink, with no network, and
 `--verify` also checks the lock against the recorded commit upstream, which catches a lock edited to match. Hashes
 ignore carriage returns. Change a plugin here, not in the vendored copy.
+
+## Shared CI
+
+The Kotlin libraries (kzstd, kp1812, TAKPacket-SDK, the protobufs KMP package and others) share their CI, release and
+update tooling from this repo. Pin every reference to a full commit SHA; each `action.yml` and workflow documents its
+own inputs.
+
+| Path | What it does |
+| --- | --- |
+| `actions/kotlin-toolchain-setup` | Restores the Toolchain and Kotlin/Native caches. |
+| `actions/kotlin-toolchain-test` | Runs `./kotlin test`, annotates failures and writes a job summary. |
+| `actions/kotlin-toolchain-abi` | Compiles only the jars and klibs `./kotlin check abi` reads, then runs the check, so the macOS job needs no `./kotlin build` first. |
+| `actions/ci-scope` | Decides whether the macOS and Windows jobs run: a pull request skips them when it changes only files they never read, a push to the default branch when they already passed on that commit. |
+| `actions/changelog` | Checks the repo's `scripts/changelog.sh` equals the shared copy and validates `changelog.d` fragments; exports `CHANGELOG_SH`. |
+| `actions/kotlin-toolchain-release` | Exports `RELEASE_CHECKS`, the release gates: green CI on the commit, no `-SNAPSHOT` dependency, wasm ids, Central bundle contents. |
+| `actions/kotlin-toolchain-publish` | Stages and checks a release, uploads it with `publishingMode: manual`, compares the upload with the checked bundle and publishes through the Portal API. A dry run rehearses against a local stand-in Portal. |
+| `.github/workflows/prepare-release.yml` | Opens a release PR that stamps the version (suggested by `changelog.sh next`) and cuts the changelog. Merging it runs the caller's `release.yml`. |
+| `.github/workflows/toolchain-update.yml` | Opens a PR when `./kotlin update` moves the wrappers. |
+| `.github/workflows/toolchain-plugins-update.yml` | Opens a PR when this repo tags a release. |
+
+A caller of `prepare-release.yml`:
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: X.Y.Z, or empty to infer it from changelog.d
+        required: false
+jobs:
+  prepare:
+    permissions: { contents: write, pull-requests: write }
+    uses: meshtastic/kmp-toolchain/.github/workflows/prepare-release.yml@<sha>
+    with:
+      version: ${{ inputs.version }}
+      set-version: printf '%s\n' "$V" > VERSION
+      app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+    secrets:
+      APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+```
+
+Without the GitHub App, the release PR is opened with the workflow token and its checks do not start until it is closed
+and reopened.
+
+`changelog.sh` lives in `actions/changelog`; each repo keeps a byte-identical copy at `scripts/changelog.sh`, and a
+change lands here first, then is synced with the new pin. The actions are used at a commit, not a release tag, so a
+change to one needs no plugin release.
 
 ## Develop
 
