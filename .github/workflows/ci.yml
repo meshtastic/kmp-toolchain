@@ -34,8 +34,8 @@ jobs:
       - name: Build every module
         run: ./kotlin build
 
-      - name: Checks (abi, lint, detekt)
-        run: ./kotlin check abi lint detekt -m example -m example-jvm
+      - name: Checks (abi, lint, detekt, sqldelight)
+        run: ./kotlin check abi lint detekt sqldelight -m example -m example-jvm
 
       - name: Kover agent
         run: |
@@ -54,11 +54,52 @@ jobs:
           ./kotlin do koverReport -m example
           mkdir -p build/dokka/example && touch build/dokka/example/stale.html
           # shellcheck disable=SC1010
-          ./kotlin do dokka -m example
+          ./kotlin do dokka -m example > "$RUNNER_TEMP/dokka.log" 2>&1 || { cat "$RUNNER_TEMP/dokka.log"; exit 1; }
           test -s build/kover/example.xml
           test -s build/dokka/example/index.html
+          if grep 'is unresolved' "$RUNNER_TEMP/dokka.log"; then echo "::error::dokka read the sources without the module's classpath"; exit 1; fi
+          grep -q 'The module the plugins check in CI' build/dokka/example/index.html || { echo "::error::dokka left out Module.md"; exit 1; }
           if grep -q Unmeasured build/kover/example.xml; then echo "::error::the report kept a class Kover excludes"; exit 1; fi
           if [ -e build/dokka/example/stale.html ]; then echo "::error::dokka kept a page from an earlier run"; exit 1; fi
+
+      # The sqldelight check compares what the migrations build with what the .sq files declare.
+      - name: sqldelight catches a broken migration, a version gap and a missing snapshot
+        run: |
+          set -u
+          db=example/sqldelight/databases
+          # Passes only when the command fails with the message of the case under test.
+          refused() {
+            what=$1 message=$2; shift 2
+            if out=$(./kotlin "$@" 2>&1); then echo "::error::$what passed"; exit 1; fi
+            grep -qF "$message" <<<"$out" || { echo "$out"; echo "::error::$what failed for another reason"; exit 1; }
+          }
+          sed -i 's/pinned/starred/' "$db/1.sqm"
+          refused "a migration that adds the wrong column" "Error migrating from 1.db" check sqldelight -m example
+          git checkout -- "$db/1.sqm"
+          echo "UPDATE note SET pinned = pinned;" > "$db/3.sqm"
+          refused "a gap in the migration versions" "Gap in migrations detected" check sqldelight -m example
+          rm "$db/3.sqm"
+          mv "$db/1.db" "$RUNNER_TEMP/1.db"
+          refused "verifyMigrations with no schema snapshot" "needs a .db snapshot" check sqldelight -m example
+          mv "$RUNNER_TEMP/1.db" "$db/1.db"
+          sed -i 's/^    verifyMigrations: true$/&\n    deriveSchemaFromMigrations: true/' example/module.yaml
+          # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
+          refused "a snapshot of a schema the migrations derive" "nothing to snapshot" do generateSqlDelightSchema -m example
+          git checkout -- example/module.yaml
+          # shellcheck disable=SC1010
+          ./kotlin do generateSqlDelightSchema -m example
+          test -s "$db/2.db"
+          ./kotlin check sqldelight -m example
+          rm "$db/2.db"
+
+      # Without the name filter the classes SQLDelight generates are public API.
+      - name: abi excludedNames keeps the generated database out of the dumps
+        run: |
+          set -u
+          sed -i '/excludedNames/d' example/module.yaml
+          if ./kotlin check abi -m example; then echo "::error::the dumps ignored classes no name filter excludes"; exit 1; fi
+          git checkout -- example/module.yaml
+          ./kotlin check abi -m example
 
       # additionsAllowed lets a dump gain declarations but not lose one, on any target.
       - name: abi additionsAllowed catches removals

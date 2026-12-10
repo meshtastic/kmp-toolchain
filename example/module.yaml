@@ -3,19 +3,31 @@ product:
   type: kmp/lib
   platforms: [jvm, linuxX64, wasmJs]
 
+# The generated database talks to a driver through the SQLDelight runtime.
+dependencies:
+  - $libs.sqldelight.runtime
+
 plugins:
   abi:
     enabled: true
+    # SQLDelight generates public classes; their package keeps them out of the dumps.
+    excludedNames: ["**.internal.**"]
   detekt:
     enabled: true
   dokka:
     enabled: true
+    includes: [Module.md]
   kover:
     enabled: true
     excludes: [org.meshtastic.example.Unmeasured]
   lint:
     enabled: true
     licenseHeader: ../config/license-header.txt
+  sqldelight:
+    enabled: true
+    databaseName: NoteDatabase
+    packageName: org.meshtastic.example.internal
+    verifyMigrations: true
 
 settings:
   kotlin:
