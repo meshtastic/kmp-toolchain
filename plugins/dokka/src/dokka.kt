@@ -30,8 +30,6 @@ fun dokkaHtml(
     val src = Path.of(moduleDirPath, "src")
     val includes = settings.includes.map { Path.of(moduleDirPath, it) }
     includes.forEach { check(it.isRegularFile()) { "dokka: no such file to include: $it" } }
-    // A module with no JVM platform has no classpath to read against; its dependencies' types stay unresolved.
-    val dependencies = classpath.resolvedFiles
     val config = configDir.createDirectories().resolve("dokka.json")
     config.writeText(
         """
@@ -42,9 +40,9 @@ fun dokkaHtml(
           "sourceSets": [{
             "sourceSetID": {"scopeId": ${moduleName.json()}, "sourceSetName": "common"},
             "displayName": "common",
-            "analysisPlatform": ${(if (dependencies.isEmpty()) "common" else "jvm").json()},
+            "analysisPlatform": "jvm",
             "sourceRoots": [${src.toString().json()}],
-            "classpath": [${dependencies.joinToString { it.toString().json() }}],
+            "classpath": [${classpath.resolvedFiles.joinToString { it.toString().json() }}],
             "includes": [${includes.joinToString { it.toString().json() }}]
           }]
         }
