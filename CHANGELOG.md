@@ -6,6 +6,29 @@ All notable changes are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
+### Breaking
+
+- dokka: the module needs a JVM platform. Enabled on a module without one, every `./kotlin` command fails with
+  `Dependencies for JVM are not calculated`.
+
+### Added
+
+- abi: `excludedNames` keeps classes out of the dumps by fully qualified name, with the wildcards of KGP's
+  `filters.exclude.byNames` (`**.internal.**`).
+- dokka: `includes` names the Markdown files whose `# Module` and `# Package` sections go on the module and
+  package pages.
+- sqldelight: a new plugin. It compiles a module's `.sq` files into its common sources, `./kotlin check sqldelight`
+  verifies the `.sqm` migrations against the `.db` schema snapshots as the Gradle plugin does, and
+  `./kotlin do generateSqlDelightSchema` writes a snapshot. It reads the SQLDelight compiler from the consumer's
+  catalog, and not through SQLDelight's Gradle plugin artifact, so no Gradle dependency reaches the build.
+
+### Fixed
+
+- dokka: the sources are read against the module's JVM runtime classpath, so a type from a dependency or the
+  standard library resolves and keeps its type arguments. `./kotlin do dokka` builds the module's JVM jar first.
+
 ## [0.1.2] - 2026-12-07
 
 ### Fixed
@@ -42,7 +65,8 @@ All notable changes are documented here. The format is based on
 - `detekt`: every source and test directory, opt-in formatting rules, `test@*` exemptions in the defaults.
 - `scripts/sync-toolchain-plugins.sh`: vendors plugins at a tag with a lock; `--check` and `--verify`.
 
-[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/meshtastic/toolchain-plugins/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/meshtastic/toolchain-plugins/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/meshtastic/toolchain-plugins/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/meshtastic/toolchain-plugins/releases/tag/v0.1.0
