@@ -129,6 +129,32 @@ jobs:
           ./kotlin do detektFormat -m example-jvm
           ./kotlin check detekt -m example-jvm
 
+      # A merged dump names a group of targets by an alias (`// Alias: linux => [linuxArm64, linuxX64]`); the check
+      # compares the targets behind it. A second Linux target gives the example such a group.
+      - name: abi additionsAllowed reads target aliases
+        run: |
+          set -u
+          git reset -q --hard && git clean -fdq example example-jvm
+          expect() { if ./kotlin check abi -m example; then [ "$1" = pass ] || { echo "::error::$2 passed"; exit 1; }; else [ "$1" = fail ] || { echo "::error::$2 failed"; exit 1; }; fi; }
+          dump=example/api/example.klib.api
+          pkg=org/meshtastic/example
+          sed -i 's/^  platforms: \[jvm, linuxX64, wasmJs\]$/  platforms: [jvm, linuxArm64, linuxX64, wasmJs]/' example/module.yaml
+          sed -i 's|^  abi:$|  abi:\n    additionsAllowed: true|' example/module.yaml
+          ./kotlin build -m example
+          # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
+          ./kotlin do updateAbi -m example
+          grep -qx '// Targets: \[linuxX64\]' "$dump"
+          mkdir -p "example/src@linux/$pkg"
+          git mv "example/src@linuxX64/$pkg/ShortGreeting.kt" "example/src@linux/$pkg/"
+          ./kotlin build -m example
+          expect pass "a declaration that gains linuxArm64, written as the linux alias"
+          # shellcheck disable=SC1010
+          ./kotlin do updateAbi -m example
+          grep -qx '// Targets: \[linux\]' "$dump"
+          git mv "example/src@linux/$pkg/ShortGreeting.kt" "example/src@linuxX64/$pkg/"
+          ./kotlin build -m example
+          expect fail "a declaration dropped from linuxArm64"
+
   # The scripts behind the shared actions, against scratch repos.
   actions:
     name: Shared action scripts
