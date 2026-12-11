@@ -19,24 +19,38 @@ and the Kotlin version in `example/module.yaml`.
 
 ## Install
 
-From the directory that holds your `project.yaml`, with `<TAG>` the
-[latest release](https://github.com/meshtastic/kmp-toolchain/tags):
+Run these steps from the directory that holds your `project.yaml`.
 
-```shell
-curl -fsSLO https://raw.githubusercontent.com/meshtastic/kmp-toolchain/<TAG>/scripts/sync-toolchain-plugins.sh
-bash sync-toolchain-plugins.sh <TAG> abi detekt dokka kover lint sqldelight
-rm sync-toolchain-plugins.sh
-```
+1. Vendor the plugins you want, with `<TAG>` the [latest release](https://github.com/meshtastic/kmp-toolchain/tags):
 
-The script copies each plugin into `plugins/`, copies itself into `scripts/`, and writes
-`plugins/toolchain-plugins.lock`. Register each plugin in `project.yaml`, with `plugins/<id>` under `modules` and
-`./plugins/<id>` under `plugins`. Then enable it in a module's `module.yaml`:
+   ```shell
+   curl -fsSLO https://raw.githubusercontent.com/meshtastic/kmp-toolchain/<TAG>/scripts/sync-toolchain-plugins.sh
+   bash sync-toolchain-plugins.sh <TAG> abi detekt dokka kover lint sqldelight
+   rm sync-toolchain-plugins.sh
+   ```
 
-```yaml
-plugins:
-  abi:
-    enabled: true
-```
+   The script copies each plugin into `plugins/`, copies itself into `scripts/`, and writes
+   `plugins/toolchain-plugins.lock`.
+
+2. In `project.yaml`, list each plugin under `modules` and under `plugins`, next to your own entries:
+
+   ```yaml
+   modules:
+     - plugins/abi
+   plugins:
+     - ./plugins/abi
+   ```
+
+3. In the `module.yaml` of each module that uses a plugin, enable it:
+
+   ```yaml
+   plugins:
+     abi:
+       enabled: true
+   ```
+
+4. Run `./kotlin show checks` and `./kotlin show commands`. Each vendored plugin's checks and commands are listed
+   against its id.
 
 A plugin's settings go under its id, next to `enabled`. Each plugin's section lists them with their defaults. A
 module-relative path resolves against the directory that holds `module.yaml`.
@@ -64,8 +78,8 @@ vendor. To drop one, delete its directory first. Change a plugin in this repo, n
 Both read what `./kotlin build` left in `build/tasks`, so run the build first. The dumps follow the Kotlin Gradle
 plugin's layout:
 
-- `api/<module>.api` for the JVM jar, or `api/jvm/<module>.api` and `api/android/<module>.api` when the module has both.
-- `api/<module>.klib.api` for the klibs, merged over every klib target.
+- `api/<MODULE>.api` for the JVM jar, or `api/jvm/<MODULE>.api` and `api/android/<MODULE>.api` when the module has both.
+- `api/<MODULE>.klib.api` for the klibs, merged over every klib target.
 
 | Setting | Values | Default | Effect |
 | --- | --- | --- | --- |
@@ -74,13 +88,23 @@ plugin's layout:
 | `excludedAnnotations` | Fully qualified annotation names | None | Declarations carrying any of them stay out of the dumps. |
 | `excludedNames` | Class-name wildcards | None | Classes whose fully qualified name matches stay out of the dumps. |
 
+```yaml
+plugins:
+  abi:
+    enabled: true
+    additionsAllowed: true
+    excludedAnnotations: [com.example.InternalApi]
+    excludedNames: ["**.internal.**"]
+```
+
 `additionsAllowed` suits generated APIs such as protobuf models, where a new field is routine. Added surface then
 passes without an `updateAbi`, while a removal on any target still fails.
 
 `excludedNames` takes the wildcards of the Kotlin Gradle plugin's `filters.exclude.byNames`. `**` matches any run of
 characters, `*` any run without a dot, and `?` one character. `**.internal.**` drops every class in an `internal`
 package below another package, and a root package named `internal` needs `internal.**`. The klib dump also drops a
-top-level function whose qualified name matches.
+top-level function whose qualified name matches. Quote a wildcard that starts with `*`, since YAML reads a leading `*`
+as an alias.
 
 The check refuses to run when the build lacks a target the committed klib dump covers. The Toolchain builds Apple
 targets only on macOS, so on Linux that refusal stops a module with Apple targets. `build/tasks` keeps a removed
@@ -104,6 +128,14 @@ module's JVM compile first. It's adapted from JetBrains' detekt plugin, under Ap
 | `includeTests` | `true`, `false` | `true` | Analyzes `test` and `test@*` directories as well as `src` and `src@*`. |
 | `sourceSets` | Directory names, such as `[src, src@jvm, test]` | Every directory | Limits the analysis to these directories; absent ones are skipped. |
 
+```yaml
+plugins:
+  detekt:
+    enabled: true
+    configFile: detekt/detekt.yml
+    buildUponDefaultConfig: true
+```
+
 detekt's default config exempts `test` directories from some rules. The plugin uses its own copy of that config, which
 exempts `test@*` directories as well, when `configFile` is unset or `buildUponDefaultConfig` is `true`.
 
@@ -112,12 +144,19 @@ ktlint than the one `lint` runs.
 
 ### dokka
 
-`./kotlin do dokka` writes HTML API docs for the module's common sources to `build/dokka/<module>`. Each run replaces
+`./kotlin do dokka` writes HTML API docs for the module's common sources to `build/dokka/<MODULE>`. Each run replaces
 that directory, so pages of removed declarations don't linger.
 
 | Setting | Values | Default | Effect |
 | --- | --- | --- | --- |
 | `includes` | Module-relative Markdown files | None | Their `# Module` and `# Package` sections go on the module and package pages. |
+
+```yaml
+plugins:
+  dokka:
+    enabled: true
+    includes: [Module.md]
+```
 
 The plugin builds the module's JVM jar and reads the sources against its JVM runtime classpath, so types from
 dependencies and the standard library resolve. The module needs a JVM platform. On a module without one, every
@@ -143,6 +182,14 @@ Kover measures JVM test coverage for one module at a time, with `<MODULE>` the m
 | `excludes` | Kover class-name wildcards | None | Classes left out of the recording and the report. |
 | `includes` | Kover class-name wildcards | Every class | The classes measured. |
 
+```yaml
+plugins:
+  kover:
+    enabled: true
+    includes: [com.example.*]
+    excludes: [com.example.Generated]
+```
+
 `--jvm-args` applies to every module in the test run, which is why the test command names one. It also splits on
 spaces, and the agent's argument holds the checkout's path, so that path can't contain a space.
 
@@ -161,6 +208,14 @@ spaces, and the agent's argument holds the checkout's path, so that path can't c
 | `excludes` | File names | None | Files left out of lint, such as generated sources their generator already formats. |
 | `licenseHeader` | Module-relative path | None | The header file. `$YEAR` in it matches any year, and `lintFormat` stamps the current one. |
 
+```yaml
+plugins:
+  lint:
+    enabled: true
+    licenseHeader: ../config/license-header.txt
+    excludes: [Generated.kt]
+```
+
 The test-name check skips `test@jvm`, `test@android`, and web test directories. It also skips a module whose `product`
 in `module.yaml` declares no native platform.
 
@@ -168,7 +223,7 @@ in `module.yaml` declares no native platform.
 
 The plugin runs [SQLDelight](https://sqldelight.github.io/sqldelight/) for one database per module:
 
-- Every build compiles `<module>/sqldelight/**/*.sq` into the module's common sources.
+- Every build compiles `<MODULE>/sqldelight/**/*.sq` into the module's common sources.
 - `./kotlin check sqldelight` applies the `.sqm` migrations to each `.db` schema snapshot. It fails when the result
   differs from the schema the `.sq` files declare, or when a migration version is missing.
 - `./kotlin do generateSqlDelightSchema` writes the snapshot of the current schema.
@@ -189,7 +244,16 @@ The generated code is the Gradle plugin's, byte for byte. The check and the snap
 | `verifyDefinitions` | `true`, `false` | `true` | Compares view, trigger, and index definitions as well as tables. |
 | `verifyMigrations` | `true`, `false` | `false` | Compiles the `.sqm` migrations with the build, and fails the check when no `.db` snapshot exists. |
 
-The `.sq` files sit under the path of `packageName` in `<module>/sqldelight/`. The `.sqm` migrations and `.db`
+```yaml
+plugins:
+  sqldelight:
+    enabled: true
+    databaseName: AppDatabase
+    packageName: com.example.db
+    verifyMigrations: true
+```
+
+The `.sq` files sit under the path of `packageName` in `<MODULE>/sqldelight/`. The `.sqm` migrations and `.db`
 snapshots can be anywhere inside it. The check compares every snapshot it finds, whether or not `verifyMigrations` is
 set. With `deriveSchemaFromMigrations`, the check and `generateSqlDelightSchema` have nothing to compare, as in the
 Gradle plugin.
@@ -226,13 +290,13 @@ own inputs. The `kmp-library` Renovate preset they extend lives in
 | `actions/kotlin-toolchain-release` | Exports `RELEASE_CHECKS`, the release gates: green CI on the commit, no `-SNAPSHOT` dependency, wasm ids, and the Central bundle contents. |
 | `actions/kotlin-toolchain-setup` | Restores the Toolchain and Kotlin/Native caches. |
 | `actions/kotlin-toolchain-test` | Runs `./kotlin test`, annotates failures, and writes a job summary. |
-| `.github/workflows/prepare-release.yml` | Opens a release PR that stamps the version suggested by `changelog.sh next` and cuts the changelog. |
-| `.github/workflows/toolchain-plugins-update.yml` | Opens a PR when this repo tags a release. |
-| `.github/workflows/toolchain-update.yml` | Opens a PR when `./kotlin update` moves the wrappers. |
+| `.github/workflows/prepare-release.yml` | Opens a release pull request that stamps the version suggested by `changelog.sh next` and cuts the changelog. |
+| `.github/workflows/toolchain-plugins-update.yml` | Opens a pull request when this repo tags a release. |
+| `.github/workflows/toolchain-update.yml` | Opens a pull request when `./kotlin update` moves the wrappers. |
 
 `ci-scope` skips the jobs on a pull request that changes only files they never read, and on a push to the default
 branch when they already passed on that commit. `kotlin-toolchain-publish` uploads with `publishingMode: manual` and
-compares the upload with the checked bundle before it publishes. Merging the release PR from `prepare-release.yml` runs
+compares the upload with the checked bundle before it publishes. Merging the release pull request from `prepare-release.yml` runs
 the caller's `release.yml`.
 
 A caller of `prepare-release.yml`, with `<SHA>` the commit of this repo it pins:
@@ -256,7 +320,7 @@ jobs:
       APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 ```
 
-Without the GitHub App, the workflow token opens the release PR, and its checks don't start until it's closed and
+Without the GitHub App, the workflow token opens the release pull request, and its checks don't start until it's closed and
 reopened.
 
 `changelog.sh` lives in `actions/changelog`. Each repo keeps a byte-identical copy at `scripts/changelog.sh`, so a

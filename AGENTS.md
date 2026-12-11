@@ -1,18 +1,18 @@
 # AGENTS.md
 
 Kotlin Toolchain (`./kotlin`) plugins that Meshtastic's Kotlin repos vendor, and the CI actions and reusable workflows
-they pin by commit. Read the README first: it is the consumer contract.
+they pin by commit. Read the README first: it's the consumer contract.
 
 ## Layout
 
-- `plugins/<id>/`: one plugin each (`abi`, `lint`, `kover`, `dokka`, `detekt`, `sqldelight`). `detekt` is adapted from
+- `plugins/<ID>/`: one plugin each (`abi`, `lint`, `kover`, `dokka`, `detekt`, `sqldelight`). `detekt` is adapted from
   JetBrains' Apache-2.0 plugin and keeps that license; the rest are GPL-3.0-or-later.
   `plugins/sqldelight/src/app/cash/sqldelight/core/` is SQLDelight's own code, copied unchanged: never edit it, and
   copy it again when the catalog's `sqldelight` version moves (`plugins/sqldelight/THIRD_PARTY.md`).
 - `example/` (KMP: jvm, linuxX64, wasmJs) and `example-jvm/` (JVM only): the modules CI runs every plugin against.
   `example/api/` holds the committed dumps and `example/sqldelight/` the database the `sqldelight` plugin compiles.
 - `scripts/sync-toolchain-plugins.sh`: what consumers run to vendor plugins and check the lock.
-- `actions/<name>/`: composite actions the Kotlin repos use at a pinned commit. `actions/changelog/changelog.sh` is the
+- `actions/<NAME>/`: composite actions the Kotlin repos use at a pinned commit. `actions/changelog/changelog.sh` is the
   source of every repo's `scripts/changelog.sh`, this repo's included: change it there and copy it over.
 - `.github/workflows/prepare-release.yml`, `toolchain-update.yml`, and `toolchain-plugins-update.yml` are reusable
   (`workflow_call`); `update-toolchain.yml` is this repo's own nightly caller.
@@ -21,9 +21,9 @@ they pin by commit. Read the README first: it is the consumer contract.
 
 ## Rules
 
-- Consumers copy `plugins/<id>/` byte for byte and verify it, so every file there ships. Nothing repo-specific
+- Consumers copy `plugins/<ID>/` byte for byte and verify it, so every file there ships. Nothing repo-specific
   goes in a plugin.
-- A setting or command rename breaks consumers: keep the old one or record the break in a `breaking` fragment in `changelog.d/` (never edit `CHANGELOG.md` in a PR).
+- A setting or command rename breaks consumers: keep the old one or record the break in a `breaking` fragment in `changelog.d/` (never edit `CHANGELOG.md` in a pull request).
 - Plugin references expose no klib or Android artifacts, so `abi` reads the Toolchain's `build/tasks` directories;
   check its directory filters against a real build when the Toolchain changes.
 - Prove a change with a case in an example module that fails without it.
