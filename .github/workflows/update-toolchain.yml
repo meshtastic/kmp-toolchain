@@ -23,6 +23,8 @@ jobs:
       contents: write
       pull-requests: write
     uses: ./.github/workflows/toolchain-update.yml
+    secrets:
+      TOKEN: ${{ secrets.TOOLCHAIN_UPDATE_TOKEN }}
     with:
       review-notes: |-
         Before merging, check that CI passes against `example`, the Kotlin pin in `example/module.yaml`, and the [Toolchain release notes](https://github.com/JetBrains/kotlin-toolchain/releases) for plugin API changes. A release from this repo then carries the new Toolchain to consumers.

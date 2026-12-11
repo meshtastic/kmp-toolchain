@@ -6,8 +6,9 @@ name: Update Kotlin Toolchain
 #
 # The caller owns the schedule, the concurrency group and the permissions: its job must grant `contents: write` and
 # `pull-requests: write`, which this workflow needs to push the branch and open the pull request. A person merges the
-# pull request. It uses the workflow's own token, so the repository must allow Actions to create pull requests, and a
-# pull request opened this way starts no checks by itself: close it and reopen it, and they run.
+# pull request. Pass a token as the TOKEN secret and its pull request starts its checks like any other. Without one it
+# uses the workflow's own token, so the repository must allow Actions to create pull requests, and a person has to
+# approve the checks or close and reopen the pull request.
 #
 #   jobs:
 #     update:
@@ -36,6 +37,13 @@ on:
         description: What a person checks before merging, as one paragraph. The pull request body appends that it is never merged automatically.
         type: string
         default: 'Before merging, read the [Toolchain release notes](https://github.com/JetBrains/kotlin-toolchain/releases).'
+
+    secrets:
+      TOKEN:
+        description: >-
+          A token, such as a fine-grained personal access token, with contents and pull requests write. A pull
+          request it opens starts its checks like any other. Empty uses the workflow's own token.
+        required: false
 
 permissions:
   contents: read
@@ -94,6 +102,7 @@ jobs:
         with:
           add-paths: ${{ steps.paths.outputs.paths }}
           branch: build/kotlin-toolchain-update
+          token: ${{ secrets.TOKEN || github.token }}
           delete-branch: true
           author: 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
           signoff: true
@@ -102,4 +111,4 @@ jobs:
           body: |
             `./kotlin update` moved the wrappers from ${{ steps.update.outputs.before }} to ${{ steps.update.outputs.after }}, version and checksum together.
 
-            ${{ inputs.review-notes }} This pull request is never merged automatically, and its checks start only when a person closes and reopens it.
+            ${{ inputs.review-notes }} This pull request is never merged automatically.${{ secrets.TOKEN == '' && ' Its checks start only when a person approves them or closes and reopens it.' || '' }}
