@@ -5,6 +5,8 @@ description: >-
   and runs the gates: no -SNAPSHOT dependency, the wasm artifact ids, and the Central bundle against the staged files;
   a dry run also signs with a throwaway key and rehearses the upload against a local stand-in Portal. upload skips a
   version already uploaded, otherwise runs ./kotlin publish mavenCentral and checks the upload is the checked bundle.
+  extra-bundles adds signed bundles the Toolchain does not build, such as a BOM: upload sends each one repo1 does not
+  serve yet and publishes it with the modules, and a dry run rehearses them against the stand-in Portal.
   verdict ends a dry run, failing with every gate a real release would stop at. Pass the signing key and Portal
   credentials as KOTLIN_TOOLCHAIN_* environment variables on the step; the gates come from release-checks.sh in
   kotlin-toolchain-release.
@@ -31,6 +33,13 @@ inputs:
     description: >-
       The artifact whose POM on repo1 marks a published version, for upload; comma-separated, one per module, when
       several publish, and a version only some of them serve fails.
+    default: ""
+  extra-bundles:
+    description: >-
+      Signed Central bundles the Toolchain does not build (a BOM, say), as space-separated paths, absolute or
+      relative to the working directory. Each one repo1 does not serve yet is uploaded even when the modules were,
+      so a retry finishes a release whose BOM is missing; a retry inside repo1's sync lag (up to 30 minutes after
+      a publish) uploads it again, and the Portal fails that duplicate without publishing anything.
     default: ""
   dry-run:
     description: true for a dry run, which tags, publishes and releases nothing.
@@ -165,6 +174,7 @@ runs:
         FORCE_UPLOAD: ${{ inputs.force-upload }}
         RELEASE_MARKER: ${{ inputs.release-marker }}
         PUBLISH: ${{ inputs.publish }}
+        EXTRA_BUNDLES: ${{ inputs.extra-bundles }}
         MAVEN_GROUP_PATH: ${{ inputs.group-path }}
         GH_TOKEN: ${{ github.token }}
       run: |
@@ -177,16 +187,32 @@ runs:
         [ "$RELEASE_MARKER" = true ] || mode=--repo1-only
         if [ "$FORCE_UPLOAD" = true ]; then uploaded=false; else uploaded=$(bash "$RC" uploaded "$V" "$JVM_ARTIFACT" $mode); fi
         echo "uploaded=$uploaded" >> "$GITHUB_OUTPUT"
-        if [ "$DRY_RUN" = true ] || [ "$uploaded" = true ]; then
-          echo "not uploading (dry run: $DRY_RUN, already uploaded: $uploaded)"
+        read -r -a extra <<<"$EXTRA_BUNDLES"
+        extra_ids=()
+        if [ "$DRY_RUN" = true ]; then
+          [ ${#extra[@]} -eq 0 ] || bash "$RC" rehearse-bundles "${extra[@]}"
+          echo "not uploading (dry run)"
+          exit 0
+        fi
+        if [ "$uploaded" = true ]; then
+          echo "the modules were already uploaded"
+          [ ${#extra[@]} -gt 0 ] || exit 0
+          extra_out="$(bash "$RC" upload-bundles "${extra[@]}")"
+          read -r -a extra_ids <<<"$(printf '%s\n' "$extra_out" | tr '\n' ' ')"
+          [ ${#extra_ids[@]} -eq 0 ] || echo "deployment=${extra_ids[*]}" >> "$GITHUB_OUTPUT"
+          if [ ${#extra_ids[@]} -gt 0 ] && [ "$PUBLISH" = true ]; then
+            bash "$RC" publish-deployments "${extra_ids[@]}"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
           exit 0
         fi
         : "${KOTLIN_TOOLCHAIN_SIGNING_KEY:?pass the signing key as KOTLIN_TOOLCHAIN_SIGNING_KEY}"
         # Name the deployments even when publish dies part way, so the failure step can point at them.
         name_deployments() {
           local d
-          d=$(bash "$RC" deployment-id "$RUNNER_TEMP/publish.log" 2>/dev/null | tr '\n' ' ')
-          [ -z "${d// }" ] || echo "deployment=${d% }" >> "$GITHUB_OUTPUT"
+          d="$(bash "$RC" deployment-id "$RUNNER_TEMP/publish.log" 2>/dev/null | tr '\n' ' ')${extra_ids[*]:-}"
+          d="${d% }"
+          [ -z "${d// }" ] || echo "deployment=$d" >> "$GITHUB_OUTPUT"
         }
         trap name_deployments EXIT
         # publishingMode is manual, so each deployment stops at VALIDATED: nothing is public yet.
@@ -195,6 +221,11 @@ runs:
         [ ${#ids[@]} -gt 0 ] || { echo "::error::the publish log names no deployment"; exit 1; }
         bash "$RC" bundle-digest "${bundles[@]}" | diff "$RUNNER_TEMP/bundle.sha256" - ||
           { echo "::error::deployment(s) ${ids[*]} are not the checked bundles; drop them in the Central Portal"; exit 1; }
+        if [ ${#extra[@]} -gt 0 ]; then
+          extra_out="$(bash "$RC" upload-bundles "${extra[@]}")"
+          read -r -a extra_ids <<<"$(printf '%s\n' "$extra_out" | tr '\n' ' ')"
+          ids+=(${extra_ids[@]+"${extra_ids[@]}"})
+        fi
         if [ "$PUBLISH" = true ]; then
           bash "$RC" publish-deployments "${ids[@]}"
           echo "published=true" >> "$GITHUB_OUTPUT"
