@@ -36,9 +36,10 @@ inputs:
     default: ""
   extra-bundles:
     description: >-
-      Signed Central bundles the Toolchain does not build (a BOM, say), space-separated paths relative to the
-      working directory, for upload. Each one repo1 does not serve yet is uploaded even when the modules were, so a
-      retry finishes a release whose BOM is missing.
+      Signed Central bundles the Toolchain does not build (a BOM, say), as space-separated paths, absolute or
+      relative to the working directory. Each one repo1 does not serve yet is uploaded even when the modules were,
+      so a retry finishes a release whose BOM is missing; a retry inside repo1's sync lag (up to 30 minutes after
+      a publish) uploads it again, and the Portal fails that duplicate without publishing anything.
     default: ""
   dry-run:
     description: true for a dry run, which tags, publishes and releases nothing.
