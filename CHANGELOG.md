@@ -6,6 +6,25 @@ All notable changes are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-11
+
+### Added
+
+- The CI actions and reusable workflows the Kotlin libraries share (`actions/`, `.github/workflows/prepare-release.yml`,
+  `toolchain-update.yml`, `toolchain-plugins-update.yml`) live in this repo, renamed from `meshtastic/toolchain-plugins`
+  to `meshtastic/kmp-toolchain`.
+
+### Changed
+
+- `dokka` runs Dokka 2.3.1.
+
+### Fixed
+
+- `abi` with `additionsAllowed` expands a dump's target aliases (`// Alias: ios => [iosArm64, iosX64]`) before
+  comparing, so a declaration that gains the rest of a group is no longer reported as removed.
+- `changelog.sh next` takes the nearest stable tag as its API floor when the newest version is untagged, not a
+  prerelease tag, and a fragment file name containing a newline is an error.
+
 ## [0.2.0] - 2026-12-10
 
 ### Breaking
@@ -65,7 +84,8 @@ All notable changes are documented here. The format is based on
 - `detekt`: every source and test directory, opt-in formatting rules, `test@*` exemptions in the defaults.
 - `scripts/sync-toolchain-plugins.sh`: vendors plugins at a tag with a lock; `--check` and `--verify`.
 
-[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/meshtastic/toolchain-plugins/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/meshtastic/toolchain-plugins/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/meshtastic/toolchain-plugins/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/meshtastic/toolchain-plugins/compare/v0.1.0...v0.1.1
