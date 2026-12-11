@@ -1,5 +1,5 @@
 name: Feature request
-description: A setting, a check or a new plugin.
+description: A setting, a check, or a new plugin.
 title: "[feature] "
 labels: ["enhancement", "needs-triage"]
 body:

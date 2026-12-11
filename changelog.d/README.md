@@ -1,10 +1,10 @@
 # Changelog fragments
 
-A PR that needs a changelog entry adds a file here and never edits `CHANGELOG.md`. The release
+A pull request that needs a changelog entry adds a file here and never edits `CHANGELOG.md`. The release
 cut folds the fragments into `## [Unreleased]` and deletes them.
 
-One file per change, named `<name>.<section>.md`. `<name>` is the PR number or a short slug.
-`<section>` is one of `breaking`, `added`, `changed`, `deprecated`, `removed`, `fixed` or
+One file per change, named `<NAME>.<SECTION>.md`. `<NAME>` is the pull request number or a short slug.
+`<SECTION>` is one of `breaking`, `added`, `changed`, `deprecated`, `removed`, `fixed`, or
 `security`, which map to the `### Breaking`, `### Added` and so on headings of `CHANGELOG.md`.
 
 The file holds one or more `- ` bullets written exactly as they will appear in `CHANGELOG.md`,

@@ -2,8 +2,8 @@ name: Changelog
 description: >-
   Checks a repo's changelog tooling against the shared one: the repo's copy of changelog.sh must equal this action's,
   and any changelog.d fragments must be valid. Sets CHANGELOG_SH to this action's changelog.sh for later steps, which
-  cut a CHANGELOG.md, fold fragments into it and read a version's section as release notes without re-rendering the
-  file, or write fragments from merged PR titles when a release has none. The script's header documents each command.
+  cut a CHANGELOG.md, fold fragments into it, and read a version's section as release notes without re-rendering the
+  file, or write fragments from merged pull request titles when a release has none. The script's header documents each command.
 
 inputs:
   copy:

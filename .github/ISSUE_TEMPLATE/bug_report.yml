@@ -10,10 +10,11 @@ body:
       multiple: true
       options:
         - abi
-        - lint
-        - kover
-        - dokka
         - detekt
+        - dokka
+        - kover
+        - lint
+        - sqldelight
         - sync script
     validations:
       required: true
@@ -23,7 +24,7 @@ body:
     attributes:
       label: Release
       description: The `ref` line of your `plugins/toolchain-plugins.lock`.
-      placeholder: v0.1.1
+      placeholder: vX.Y.Z
     validations:
       required: true
 
