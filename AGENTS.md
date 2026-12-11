@@ -16,6 +16,8 @@ they pin by commit. Read the README first: it's the consumer contract.
   source of every repo's `scripts/changelog.sh`, this repo's included: change it there and copy it over.
 - `.github/workflows/prepare-release.yml`, `toolchain-update.yml`, and `toolchain-plugins-update.yml` are reusable
   (`workflow_call`); `update-toolchain.yml` is this repo's own nightly caller.
+- `.github/workflows/cut-release.yml` and `release.yml`: this repo's own release, through its reusable
+  `prepare-release.yml`; see `RELEASING.md`.
 - `.github/workflows/ci.yml`: the plugins against the examples, the action scripts' cases, and the sync script on
   Linux, macOS, and Windows. It uses the actions by local path, so a change to one is tested at head.
 

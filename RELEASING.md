@@ -1,17 +1,18 @@
 # Releasing
 
-A release is a tag. Consumers vendor plugins at a tag, and each consumer's nightly `toolchain-plugins-update`
-workflow opens a pull request when a newer one exists.
+A release is a tag and its GitHub Release. Consumers vendor plugins at a tag, and each consumer's nightly
+`toolchain-plugins-update` workflow opens a pull request when a newer one exists.
 
-1. In a pull request, run `scripts/changelog.sh cut X.Y.Z`, which folds the `changelog.d/` fragments into `## [Unreleased]` and moves it under a new version heading.
-2. Once it merges and CI on `main` is green, tag that commit, with `<COMMIT>` its SHA and `<SUMMARY>` a one-line summary:
+1. Run the **Cut a release** workflow (`cut-release.yml`). It opens or updates the `release/next` pull request, which
+   folds the `changelog.d/` fragments into a new version heading in `CHANGELOG.md`. Leave the version empty to take
+   the one `scripts/changelog.sh next` infers, or give one such as `0.3.0`.
+2. Review and merge the pull request.
+3. The **Release** workflow (`release.yml`) runs on the merge. It waits for the checks the `main` ruleset requires to
+   pass on the commit that added the version, tags that commit, and makes the GitHub Release from the version's
+   changelog section. The new release appears under [Releases](https://github.com/meshtastic/kmp-toolchain/releases).
 
-   ```shell
-   git tag -a vX.Y.Z -m "vX.Y.Z: <SUMMARY>" <COMMIT>
-   git push origin vX.Y.Z
-   ```
-
-3. Create the GitHub release from the tag, with that version's changelog section as its notes.
+When the Release workflow fails, fix the cause and dispatch it again with the version. It releases the commit that
+cut that version, and skips a tag or a Release that already exists.
 
 Tags and releases are permanent: the org blocks tag deletion and releases are immutable. A mistake gets a new patch
 release, never a moved tag.
