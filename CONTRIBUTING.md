@@ -9,7 +9,8 @@ plugin must work for any consumer, not one repo.
   change: say so in a `breaking` changelog fragment.
 - Give `example/` (a KMP module with jvm, linuxX64, and wasmJs) or `example-jvm/` (a JVM-only module) a case that
   fails without the change, or add one to CI's steps.
-- Document a new setting or command in the README, with its default.
+- Document a new setting in the plugin's settings table in the README, in alphabetical order with its values and
+  default, and a new command in the plugin's section.
 - Tool versions in `plugin.yaml` are bumped by Renovate. Tool jars are resolved from Maven, never committed.
 
 Run the checks locally:
