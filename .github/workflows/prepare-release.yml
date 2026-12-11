@@ -6,8 +6,9 @@ name: Prepare release
 # Merging the pull request releases it: the caller's release workflow runs on the CHANGELOG.md change.
 #
 # A pull request opened with the workflow's own token starts no checks, so the required checks never report.
-# Pass a GitHub App (contents and pull requests write) as app-client-id and the APP_PRIVATE_KEY secret; without
-# one the workflow falls back to its own token, and a person has to close and reopen the pull request.
+# Pass a GitHub App (contents and pull requests write) as app-client-id and the APP_PRIVATE_KEY secret, or a token
+# as the TOKEN secret; without either the workflow falls back to its own token, and a person has to approve the
+# checks or close and reopen the pull request.
 #
 #   jobs:
 #     prepare:
@@ -50,6 +51,11 @@ on:
     secrets:
       APP_PRIVATE_KEY:
         description: Private key of the GitHub App named by app-client-id.
+        required: false
+      TOKEN:
+        description: >-
+          A token, such as a fine-grained personal access token, with contents and pull requests write, used when
+          app-client-id is empty. A pull request it opens starts its checks like any other.
         required: false
     outputs:
       version:
@@ -145,7 +151,7 @@ jobs:
         id: pr
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          token: ${{ steps.app.outputs.token || github.token }}
+          token: ${{ steps.app.outputs.token || secrets.TOKEN || github.token }}
           branch: release/next
           delete-branch: true
           # One identity for author, committer and sign-off, so DCO matches.
@@ -167,4 +173,8 @@ jobs:
         if: inputs.app-client-id == '' && steps.pr.outputs.pull-request-operation == 'created'
         env:
           URL: ${{ steps.pr.outputs.pull-request-url }}
-        run: echo "::warning::opened with the workflow's own token, so no checks start; close and reopen $URL"
+          HAS_TOKEN: ${{ secrets.TOKEN != '' }}
+        run: |
+          if [ "$HAS_TOKEN" != true ]; then
+            echo "::warning::opened with the workflow's own token, so no checks start; approve them or close and reopen $URL"
+          fi

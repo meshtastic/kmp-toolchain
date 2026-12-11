@@ -5,9 +5,9 @@ name: Update toolchain-plugins
 #
 # The caller owns the schedule, the concurrency group and the permissions: its job must grant `contents: write` and
 # `pull-requests: write`, which this workflow needs to push the branch and open the pull request. A person merges the
-# pull request after reading the release's changes. It uses the workflow's own token, so the repository must allow
-# Actions to create pull requests, and a pull request opened this way starts no checks by itself: close it and reopen
-# it, and they run.
+# pull request after reading the release's changes. Pass a token as the TOKEN secret and its pull request starts its
+# checks like any other. Without one it uses the workflow's own token, so the repository must allow Actions to create
+# pull requests, and a person has to approve the checks or close and reopen the pull request.
 #
 #   jobs:
 #     update:
@@ -30,6 +30,13 @@ on:
         description: Pull request title and commit message. {0} is the new toolchain-plugins tag.
         type: string
         default: 'build(deps): toolchain-plugins {0}'
+
+    secrets:
+      TOKEN:
+        description: >-
+          A token, such as a fine-grained personal access token, with contents and pull requests write. A pull
+          request it opens starts its checks like any other. Empty uses the workflow's own token.
+        required: false
 
 permissions:
   contents: read
@@ -93,6 +100,7 @@ jobs:
         with:
           add-paths: ${{ steps.paths.outputs.paths }}
           branch: build/toolchain-plugins-update
+          token: ${{ secrets.TOKEN || github.token }}
           delete-branch: true
           author: 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>'
           signoff: true
@@ -101,4 +109,4 @@ jobs:
           body: |
             `scripts/sync-toolchain-plugins.sh` re-vendored the plugins from ${{ steps.sync.outputs.before }} to ${{ steps.sync.outputs.after }} of [meshtastic/kmp-toolchain](https://github.com/meshtastic/kmp-toolchain/compare/${{ steps.sync.outputs.before }}...${{ steps.sync.outputs.after }}), and `--verify` matched the lock to the tag.
 
-            Before merging, read the changes linked above for new settings or renamed commands. This pull request is never merged automatically, and its checks start only when a person closes and reopens it.
+            Before merging, read the changes linked above for new settings or renamed commands. This pull request is never merged automatically.${{ secrets.TOKEN == '' && ' Its checks start only when a person approves them or closes and reopens it.' || '' }}

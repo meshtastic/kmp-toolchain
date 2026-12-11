@@ -318,10 +318,13 @@ jobs:
       app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
     secrets:
       APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      TOKEN: ${{ secrets.TOOLCHAIN_UPDATE_TOKEN }}
 ```
 
-Without the GitHub App, the workflow token opens the release pull request, and its checks don't start until it's closed and
-reopened.
+The pull request is opened with the GitHub App, or else the `TOKEN` secret, or else the workflow token. A pull request
+the workflow token opens starts no checks until someone approves them or closes and reopens it.
+`toolchain-plugins-update.yml` and `toolchain-update.yml` take the same `TOKEN` secret. `TOOLCHAIN_UPDATE_TOKEN` is a
+fine-grained personal access token with Contents and Pull requests read and write on the repo.
 
 `changelog.sh` lives in `actions/changelog`. Each repo keeps a byte-identical copy at `scripts/changelog.sh`, so a
 change lands here first and reaches each repo with its next pin bump. The actions are used at a commit, not a release
