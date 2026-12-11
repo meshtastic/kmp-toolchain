@@ -132,7 +132,8 @@ jobs:
       V: ${{ needs.resolve.outputs.version }}
     steps:
       # GitHub refuses a tag from the workflow token when the tagged commit's workflow files differ from main's, as
-      # they do once a workflow change merges after the cut. The release App, with workflows write, may push it.
+      # they do once a workflow change merges after the cut. The release App, or else the TOOLCHAIN_UPDATE_TOKEN
+      # fine-grained token, holds workflows write and may push it.
       - name: Mint the release App token
         id: app
         if: vars.RELEASE_APP_CLIENT_ID != ''
@@ -147,7 +148,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.resolve.outputs.sha }}
-          token: ${{ steps.app.outputs.token || github.token }}
+          token: ${{ steps.app.outputs.token || secrets.TOOLCHAIN_UPDATE_TOKEN || github.token }}
 
       - name: Release from main only
         run: |
