@@ -131,10 +131,23 @@ jobs:
     env:
       V: ${{ needs.resolve.outputs.version }}
     steps:
+      # GitHub refuses a tag from the workflow token when the tagged commit's workflow files differ from main's, as
+      # they do once a workflow change merges after the cut. The release App, with workflows write, may push it.
+      - name: Mint the release App token
+        id: app
+        if: vars.RELEASE_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.resolve.outputs.sha }}
+          token: ${{ steps.app.outputs.token || github.token }}
 
       - name: Release from main only
         run: |
@@ -169,7 +182,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "v$V" -m "v$V"
-          git push origin "v$V"
+          if ! git push origin "v$V" 2> "$RUNNER_TEMP/push.err"; then
+            cat "$RUNNER_TEMP/push.err"
+            if grep -q 'without .workflows. permission' "$RUNNER_TEMP/push.err"; then
+              echo "::error::a workflow file changed on main after the cut, so the workflow token cannot tag $(git rev-parse --short HEAD); push v$V there as a maintainer and dispatch this workflow again with version $V"
+            fi
+            exit 1
+          fi
 
       # Releases are immutable, so one that exists is left as it is.
       - name: Create the GitHub Release
