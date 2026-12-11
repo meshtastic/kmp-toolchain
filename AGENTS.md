@@ -43,4 +43,5 @@ they pin by commit. Read the README first: it's the consumer contract.
 shellcheck actions/*/*.sh scripts/*.sh
 actions/changelog/test.sh
 actions/ci-scope/test.sh
+actions/kotlin-toolchain-release/test.sh
 ```

@@ -296,7 +296,9 @@ own inputs. The `kmp-library` Renovate preset they extend lives in
 
 `ci-scope` skips the jobs on a pull request that changes only files they never read, and on a push to the default
 branch when they already passed on that commit. `kotlin-toolchain-publish` uploads with `publishingMode: manual` and
-compares the upload with the checked bundle before it publishes. Merging the release pull request from `prepare-release.yml` runs
+compares the upload with the checked bundle before it publishes. Its `extra-bundles` input takes signed bundles the
+Toolchain does not build, such as a BOM, and publishes them with the modules, so a release needs no hand upload.
+Merging the release pull request from `prepare-release.yml` runs
 the caller's `release.yml`.
 
 A caller of `prepare-release.yml`, with `<SHA>` the commit of this repo it pins:

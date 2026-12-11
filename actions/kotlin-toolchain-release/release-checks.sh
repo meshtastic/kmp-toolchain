@@ -35,6 +35,13 @@
 #       KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME, _PASSWORD and _API_URL, as ./kotlin does; PUBLISH_TIMEOUT (1800s).
 #   release-checks.sh deployment-id <publish log>
 #       Print each deployment id ./kotlin publish mavenCentral logged, one per line.
+#   release-checks.sh upload-bundles <zip>...
+#       Upload signed Central bundles the Toolchain does not build (a BOM, say) as USER_MANAGED deployments, wait until
+#       each is VALIDATED, and print their ids, one per line. A bundle whose POM repo1 already serves is skipped, so a
+#       retry uploads only what is missing. Reads the same KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_* variables, and REPO1_URL.
+#   release-checks.sh rehearse-bundles <zip>...
+#       Run upload-bundles and publish-deployments against a local stand-in Portal, and fail unless it received each
+#       bundle unchanged and published every deployment.
 #
 # MAVEN_LOCAL defaults to ~/.m2/repository and MAVEN_GROUP_PATH to org/meshtastic.
 set -euo pipefail
@@ -297,14 +304,9 @@ publish_deployments() {
   done
 }
 
-rehearse() {
-  local key="$1"
-  shift
-  [ -f "$key" ] || die "no signing key at '$key'"
-  [ $# -gt 0 ] || die "rehearse needs at least one Central bundle"
-  local portal uploads log logged made status zip upload matched
+# Starts the stand-in Portal in a fresh directory, $portal, and stops it on exit.
+start_stand_in() {
   portal="$(mktemp -d)"
-  log="$portal/publish.log"
   # Its own output goes to a file, so it never holds the caller's pipe open.
   python3 -I "$here/fake-central-portal.py" "$portal" >"$portal/portal.log" 2>&1 &
   portal_pid=$!
@@ -320,6 +322,88 @@ rehearse() {
     cat "$portal/portal.log" >&2
     die "the stand-in Portal did not start"
   fi
+}
+
+# The path of a bundle's POM under the repository root.
+bundle_pom() {
+  local pom
+  pom="$(unzip -Z1 "$1" | grep '\.pom$' || true)"
+  [ -n "$pom" ] && [ "$(printf '%s\n' "$pom" | wc -l | tr -d ' ')" = 1 ] || die "$1 holds no single POM"
+  echo "$pom"
+}
+
+upload_bundles() {
+  local zip pom code token out id state ids=() deadline
+  token="$(printf '%s:%s' "${KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME:?}" "${KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD:?}" | base64 | tr -d '\n')"
+  [ -z "${GITHUB_ACTIONS:-}" ] || echo "::add-mask::$token" >&2
+  for zip in "$@"; do
+    [ -f "$zip" ] || die "no bundle at '$zip'"
+    pom="$(bundle_pom "$zip")" || exit 1
+    if [ "${REPO1_CHECK:-true}" = true ]; then
+      code="$(curl -sS -o /dev/null -w '%{http_code}' "${REPO1_URL:-https://repo1.maven.org/maven2}/$pom" || echo 000)"
+      case "$code" in
+        200) echo "repo1 serves $pom: not uploading $zip" >&2; continue ;;
+        404) ;;
+        *) die "repo1 answered $code for $pom" ;;
+      esac
+    fi
+    out="$(curl -sS --max-time 300 -X POST -w '\n%{http_code}' -K - \
+      -F "bundle=@$zip;type=application/octet-stream" \
+      "${KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_API_URL:-https://central.sonatype.com/api/v1}/publisher/upload?publishingType=USER_MANAGED&name=$(basename "$zip" .zip)" \
+      <<<"header = \"Authorization: Bearer $token\"")" || die "uploading $zip failed"
+    [ "${out##*$'\n'}" = 201 ] || die "the Portal answered ${out##*$'\n'} to the upload of $zip: ${out%$'\n'*}"
+    id="${out%$'\n'*}"
+    echo "uploaded $zip as deployment $id" >&2
+    ids+=("$id")
+  done
+  deadline=$((SECONDS + ${PUBLISH_TIMEOUT:-1800}))
+  for id in ${ids[@]+"${ids[@]}"}; do
+    while :; do
+      state="$(deployment_state "$id")" || state=unknown
+      case "$state" in
+        VALIDATED) break ;;
+        FAILED) die "deployment $id FAILED validation in the Portal" ;;
+      esac
+      [ $SECONDS -lt $deadline ] || die "deployment $id is still $state after ${PUBLISH_TIMEOUT:-1800}s"
+      sleep "${PUBLISH_POLL:-10}"
+    done
+    echo "$id"
+  done
+}
+
+rehearse_bundles() {
+  [ $# -gt 0 ] || die "rehearse-bundles needs at least one Central bundle"
+  local ids=() zip upload matched out
+  start_stand_in
+  KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_API_URL="http://127.0.0.1:$(cat "$portal/port")/api/v1"
+  KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME=dry-run KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD=dry-run PUBLISH_POLL=0.2
+  export KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_API_URL KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME \
+    KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD PUBLISH_POLL
+  out="$(REPO1_CHECK=false upload_bundles "$@")" || die "uploading the bundles to the stand-in Portal failed"
+  read -r -a ids <<<"$(printf '%s\n' "$out" | tr '\n' ' ')"
+  [ ${#ids[@]} = $# ] || die "upload-bundles made ${#ids[@]} deployment(s), not $#"
+  publish_deployments "${ids[@]}" >&2 || die "publishing the rehearsed bundles failed"
+  kill "$portal_pid" 2>/dev/null || true
+  wait "$portal_pid" 2>/dev/null || true
+  for zip in "$@"; do
+    matched=""
+    for upload in "$portal"/upload-*.zip; do
+      if cmp -s "$upload" "$zip"; then matched="$upload"; break; fi
+    done
+    [ -n "$matched" ] || die "no upload equals the bundle at $zip"
+  done
+  [ "$(find "$portal" -name 'published-*' | wc -l | tr -d ' ')" = $# ] || die "not every rehearsed bundle was published"
+  echo "ok   $# extra bundle(s) uploaded unchanged and published against the stand-in Portal"
+}
+
+rehearse() {
+  local key="$1"
+  shift
+  [ -f "$key" ] || die "no signing key at '$key'"
+  [ $# -gt 0 ] || die "rehearse needs at least one Central bundle"
+  local uploads log logged made status zip upload matched
+  start_stand_in
+  log="$portal/publish.log"
   KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_API_URL="http://127.0.0.1:$(cat "$portal/port")/api/v1" \
     KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME=dry-run KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD=dry-run \
     KOTLIN_TOOLCHAIN_SIGNING_KEY="$(cat "$key")" ./kotlin publish mavenCentral 2>&1 | tee "$log"
@@ -367,5 +451,7 @@ case "$cmd" in
   deployment-id) deployment_id "$1" ;;
   rehearse) [ $# -ge 2 ] || usage; rehearse "$@" ;;
   publish-deployments) [ $# -ge 1 ] || usage; publish_deployments "$@" ;;
+  upload-bundles) [ $# -ge 1 ] || usage; upload_bundles "$@" ;;
+  rehearse-bundles) [ $# -ge 1 ] || usage; rehearse_bundles "$@" ;;
   *) usage ;;
 esac
