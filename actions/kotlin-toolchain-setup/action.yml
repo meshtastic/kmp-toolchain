@@ -52,6 +52,9 @@ runs:
           echo "KOTLIN_CLI_BOOTSTRAP_CACHE_DIR=$HOME/kotlin-cache/cli"
           echo "KOTLIN_SHARED_CACHE_DIR=$home/kotlin-cache/shared"
           echo "KOTLIN_CLI_NO_WELCOME_BANNER=1"
+          # The Gradle the Toolchain runs for Android builds resolves into GRADLE_USER_HOME; inside the cached
+          # directory, it stops fetching the Android Gradle Plugin's classpath from Maven Central on every run.
+          echo "GRADLE_USER_HOME=$home/kotlin-cache/gradle"
         } >> "$GITHUB_ENV"
         case "$SAVE" in
           true | false) save=$SAVE ;;
@@ -107,3 +110,14 @@ runs:
         path: ~/.konan
         key: ${{ steps.env.outputs.konan-key }}
         restore-keys: ${{ steps.env.outputs.konan-prefix }}
+
+    # Maven Central answers runners' shared egress with 429, which Gradle retries 3 times over 3s before failing.
+    # 6 tries with a 2s doubling backoff wait out a throttle for up to 62s. Written after the restore, so it wins.
+    - name: Retry Maven Central throttling in the Toolchain's Gradle
+      shell: bash
+      run: |
+        mkdir -p "$GRADLE_USER_HOME"
+        {
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=6"
+          echo "systemProp.org.gradle.internal.repository.initial.backoff=2000"
+        } > "$GRADLE_USER_HOME/gradle.properties"
