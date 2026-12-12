@@ -62,10 +62,12 @@ runs:
           *) echo "::error::save must be auto, true or false, not '$SAVE'"; exit 1 ;;
         esac
         sha=sha256sum; command -v sha256sum >/dev/null || sha='shasum -a 256'
-        # Keyed on the wrapper and every build file that changes what the Toolchain downloads.
-        hash=$(git -C "$DIR" ls-files \
+        # Keyed on the wrapper and every build file that changes what the Toolchain downloads, plus the cache layout:
+        # an exact hit never saves, so a change to what ~/kotlin-cache holds bumps layout to save it once.
+        layout=gradle-home
+        hash=$( (echo "$layout"; git -C "$DIR" ls-files \
           | grep -E '(^|/)(kotlin|project\.yaml|module\.yaml|[^/]*\.module-template\.yaml|libs\.versions\.toml|plugin\.yaml)$' \
-          | sort | tr '\n' '\0' | (cd "$DIR" && xargs -0 cat) | $sha | cut -c1-16)
+          | sort | tr '\n' '\0' | (cd "$DIR" && xargs -0 cat)) | $sha | cut -c1-16)
         prefix="$RUNNER_OS-$RUNNER_ARCH-${SUFFIX:+$SUFFIX-}"
         {
           echo "save=$save"
