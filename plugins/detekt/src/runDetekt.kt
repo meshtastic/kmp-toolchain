@@ -57,7 +57,14 @@ private fun sourceDirs(moduleDir: Path, includeTests: Boolean): List<Path> = mod
         dir.isDirectory() && listOfNotNull("src", "test".takeIf { includeTests })
             .any { dir.name == it || dir.name.startsWith("$it@") }
     }
+    .flatMap { dir ->
+        if (dir.name == "src" && dir.resolve("main").isDirectory()) mavenLikeSourceSets(dir, includeTests) else listOf(dir)
+    }
     .sorted()
+
+// `layout: maven-like` keeps every source set under src/ (src/main, src/test), so tests are told apart one level down.
+private fun mavenLikeSourceSets(src: Path, includeTests: Boolean): List<Path> = src.listDirectoryEntries()
+    .filter { it.isDirectory() && (includeTests || !it.name.startsWith("test")) }
 
 private fun runDetekt(
     settings: Settings,

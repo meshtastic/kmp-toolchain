@@ -40,9 +40,9 @@
       "groupName": "dokka"
     },
     {
-      "description": "detekt's CLI and its formatting rules must share a version.",
+      "description": "detekt's CLI, its formatting rules and the Compose rules (whose pom pins detekt-core) must share a version.",
       "matchManagers": ["custom.regex"],
-      "matchPackageNames": ["/^io\\.gitlab\\.arturbosch\\.detekt:/"],
+      "matchPackageNames": ["/^dev\\.detekt:/", "/^io\\.nlopez\\.compose\\.rules:/"],
       "groupName": "detekt"
     },
     {

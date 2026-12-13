@@ -1,0 +1,1 @@
+- `detekt` with `includeTests: false` skips the `src/test*` source sets of a `layout: maven-like` module, as it skips `test` directories.

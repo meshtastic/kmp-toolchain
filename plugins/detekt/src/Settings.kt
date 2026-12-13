@@ -18,7 +18,7 @@ interface Settings {
     /** The baseline, relative to the module directory. */
     val baselineFile: String get() = "detekt/baseline.xml"
 
-    /** Analyze test directories (`test`, `test@*`) as well as `src` and `src@*`. */
+    /** Analyze test directories (`test`, `test@*`, and `src/test*` in a maven-like module) as well as the sources. */
     val includeTests: Boolean get() = true
 
     /** When not empty, only these source directories, such as `[src, src@jvm, test]`; absent ones are skipped. */
