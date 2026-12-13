@@ -182,6 +182,11 @@ jobs:
           # shellcheck disable=SC1010
           ./kotlin do lintFormat -m example-jvm
           ./kotlin check lint -m example-jvm
+          # ktfmt and ktlint flip a call chained after a one-line lambda between two layouts; both settle on one.
+          { sed -n '1,/^package/p' $d/Shout.kt; printf '\ninternal fun String.toThreadState(): Thread.State =\n    runCatching { Thread.State.valueOf(removePrefix(THREAD_STATE_PREFIX)) }.getOrDefault(Thread.State.NEW)\n\nprivate const val THREAD_STATE_PREFIX = "state:"\n'; } > $d/ThreadState.kt
+          # shellcheck disable=SC1010
+          ./kotlin do lintFormat -m example-jvm
+          ./kotlin check lint -m example-jvm
           git checkout -- example-jvm && git clean -fdq example-jvm
 
       # A merged dump names a group of targets by an alias (`// Alias: linux => [linuxArm64, linuxX64]`); the check

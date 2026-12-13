@@ -12,7 +12,6 @@ import java.time.Year
 import kotlin.io.path.copyTo
 import kotlin.io.path.createParentDirectories
 import kotlin.io.path.deleteRecursively
-import kotlin.io.path.readBytes
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.listDirectoryEntries
@@ -53,11 +52,11 @@ fun lint(
     val headerProblems = settings.licenseHeader?.let { checkHeaders(it, files, moduleDir, format) }.orEmpty() +
         if (moduleYaml == null || declaresNative(moduleYaml)) checkTestNames(files, moduleDir) else emptyList()
 
-    val ktfmtProblems = when {
-        ktfmtStyle == null -> emptyList()
-        format -> { runKtfmt(ktfmtClasspath, ktfmtStyle, files, workDir); emptyList() }
-        else -> checkKtfmt(ktlintClasspath, ktfmtClasspath, ktfmtStyle, files, moduleDir, workDir)
-    } + headerProblems
+    val unsettled = ktfmtStyle?.let { settleKtfmt(ktlintClasspath, ktfmtClasspath, it, files, moduleDir, workDir) }.orEmpty()
+    if (format) unsettled.forEach { (file, text) -> file.writeText(text) }
+    val ktfmtProblems = headerProblems + if (format) emptyList() else unsettled.keys.map {
+        "${it.relativeTo(moduleDir)}: not formatted as ktfmt then ktlint leave it"
+    }
 
     val (exit, output) = runKtlint(ktlintClasspath, moduleDir, files, format)
     report.writeText(output + ktfmtProblems.joinToString("\n"))
@@ -108,28 +107,55 @@ private fun runKtfmt(classpath: Classpath, styleFlag: String, files: List<Path>,
     check(process.waitFor() == 0) { "ktfmt failed:\n$output" }
 }
 
-// ktlint can undo some of ktfmt's choices (import order), so ktfmt alone never settles. The check runs the whole chain
-// on copies under the task's directory, still below the repo's .editorconfig, and reports each file it would change.
+// ktlint can undo some of ktfmt's choices (import order, chained calls), so the pair may never settle in one pass.
+// As Spotless's PaddedCell does, it runs on copies under the task's directory, still below the repo's .editorconfig,
+// until each file converges or repeats; a cycle settles on its shortest state. Returns each file whose settled text
+// differs from it.
 @OptIn(kotlin.io.path.ExperimentalPathApi::class)
-private fun checkKtfmt(
+private fun settleKtfmt(
     ktlintClasspath: Classpath,
     ktfmtClasspath: Classpath,
     styleFlag: String,
     files: List<Path>,
     moduleDir: Path,
     workDir: Path,
-): List<String> {
+): Map<Path, String> {
     workDir.deleteRecursively()
     val copyRoot = workDir.resolve("copies").resolve(moduleDir.name)
-    val copies = files.map { file ->
+    val copies = files.associateWith { file ->
         copyRoot.resolve(file.relativeTo(moduleDir).toString()).also { file.copyTo(it.createParentDirectories()) }
     }
-    runKtfmt(ktfmtClasspath, styleFlag, copies, workDir)
-    val (_, output) = runKtlint(ktlintClasspath, copyRoot, copies, format = true)
-    check("No files matched" !in output) { "ktlint matched none of the ${copies.size} copies it was given" }
-    return files.zip(copies).filterNot { (file, copy) -> file.readBytes().contentEquals(copy.readBytes()) }
-        .map { (file, _) -> "${file.relativeTo(moduleDir)}: not formatted as ktfmt then ktlint leave it" }
+    val steps = files.associateWith { mutableListOf<String>() }
+    val settled = mutableMapOf<Path, String>()
+    var pending = files
+    repeat(MAX_SETTLE_STEPS) {
+        if (pending.isEmpty()) return settled
+        val batch = pending.map { copies.getValue(it) }
+        runKtfmt(ktfmtClasspath, styleFlag, batch, workDir)
+        val (_, output) = runKtlint(ktlintClasspath, copyRoot, batch, format = true)
+        check("No files matched" !in output) { "ktlint matched none of the ${batch.size} copies it was given" }
+        pending = pending.filter { file ->
+            val next = copies.getValue(file).readText()
+            val seen = steps.getValue(file)
+            val cycleStart = seen.indexOf(next)
+            when {
+                seen.isEmpty() && next == file.readText() -> false
+                cycleStart >= 0 -> {
+                    settled[file] = seen.subList(cycleStart, seen.size)
+                        .minWith(compareBy<String> { it.length }.thenBy { it })
+                    false
+                }
+                else -> { seen += next; true }
+            }
+        }
+    }
+    check(pending.isEmpty()) {
+        "ktfmt and ktlint never settle on ${pending.joinToString { it.relativeTo(moduleDir).toString() }}"
+    }
+    return settled
 }
+
+private const val MAX_SETTLE_STEPS = 10
 
 private fun checkHeaders(headerFile: Path, files: List<Path>, moduleDir: Path, format: Boolean): List<String> {
     val template = headerFile.readText().trimEnd()
