@@ -53,7 +53,7 @@ fun runDetectForFormat(
     runDetekt(settings, Path.of(moduleDir), detektClasspath, outputXmlReport, Mode.Format)
 }
 
-private val MAVEN_LIKE = Regex("^layout:\\s*maven-like\\s*\$", RegexOption.MULTILINE)
+private val MAVEN_LIKE = Regex("""^layout:\s*["']?maven-like["']?\s*(#.*)?$""", RegexOption.MULTILINE)
 
 private fun sourceDirs(moduleDir: Path, includeTests: Boolean, sourceSets: List<String>): List<Path> {
     val mavenLike = moduleDir.resolve("module.yaml").takeIf { it.isRegularFile() }?.readText()
