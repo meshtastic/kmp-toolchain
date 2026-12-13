@@ -8,7 +8,9 @@ Serves the two endpoints `./kotlin publish mavenCentral` calls, and the one that
 on 127.0.0.1 and a free port, which it writes to <dir>/port. Each uploaded bundle is saved as <dir>/upload-<n>.zip and
 reported VALIDATED, or PUBLISHED for an AUTOMATIC upload, so the publish command finishes as it would against Central.
 Publishing a VALIDATED deployment reports PUBLISHING once, then PUBLISHED, and writes <dir>/published-<id>. Point the Toolchain at it with
-KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_API_URL=http://127.0.0.1:<port>/api/v1.
+KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_API_URL=http://127.0.0.1:<port>/api/v1. It also stands in for klibs.io: a POST to
+/notify/artifacts, which needs no token, is saved as <dir>/notify-<n>.json; point the Toolchain at it with
+KOTLIN_TOOLCHAIN_KLIBS_IO_API_URL=http://127.0.0.1:<port>/notify/artifacts.
 """
 
 import json
@@ -29,6 +31,10 @@ class Portal(BaseHTTPRequestHandler):
     def do_POST(self):
         url = urlparse(self.path)
         query = parse_qs(url.query)
+        if url.path == "/notify/artifacts":
+            notified = len(list(out.glob("notify-*.json"))) + 1
+            (out / f"notify-{notified}.json").write_bytes(self.body())
+            return self.reply(200, "text/plain", "The indexing request has been added to the stand-in queue.")
         if not self.headers.get("Authorization", "").startswith("Bearer "):
             return self.reply(401, "text/plain", "no bearer token")
         if url.path == "/api/v1/publisher/upload":
