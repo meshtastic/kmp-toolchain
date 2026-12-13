@@ -57,6 +57,10 @@ ids="$(REPO1_URL="http://127.0.0.1:$port" PUBLISH_POLL=0.2 \
   KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_API_URL="http://127.0.0.1:$(cat "$portal/port")/api/v1" \
   KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME=t KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD=t \
   bash "$rc" upload-bundles "$tmp/bom.zip" "$tmp/other.zip" 2>/dev/null)" || ids="error"
+# What the Toolchain's klibs.io notifier sends: a JSON POST with no token.
+notify='{"groupId":"org.meshtastic","artifactId":"x","version":"1.0.0"}'
+notified="$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data "$notify" \
+  "http://127.0.0.1:$(cat "$portal/port")/notify/artifacts" || echo 000)"
 kill "$portal_pid" 2>/dev/null || true
 wait "$portal_pid" 2>/dev/null || true
 uploads="$(find "$portal" -name 'upload-*.zip' | wc -l | tr -d ' ')"
@@ -64,6 +68,11 @@ if [ "$(printf '%s\n' "$ids" | grep -c .)" = 1 ] && [ "$uploads" = 1 ] && cmp -s
   pass "upload-bundles skips a bundle repo1 serves and uploads the rest"
 else
   fail "upload-bundles skips a bundle repo1 serves and uploads the rest (ids: $ids, uploads: $uploads)"
+fi
+if [ "$notified" = 200 ] && [ "$(cat "$portal/notify-1.json" 2>/dev/null)" = "$notify" ]; then
+  pass "the stand-in keeps a klibs.io notification"
+else
+  fail "the stand-in keeps a klibs.io notification (HTTP $notified)"
 fi
 
 [ "$fails" = 0 ] || { echo "$fails case(s) failed"; exit 1; }

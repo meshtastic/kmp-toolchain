@@ -27,7 +27,8 @@
 #   release-checks.sh rehearse <signing key file> <zip>...
 #       Run ./kotlin publish mavenCentral against a local stand-in Portal, signed with the given throwaway key, and
 #       fail unless it received one upload per bundle, each equal to one of them, and the log names exactly the
-#       deployments it made. Run it in the directory holding ./kotlin.
+#       deployments it made. Run it in the directory holding ./kotlin. A module with notifyKlibsIo notifies the
+#       stand-in, never klibs.io, so a rehearsal lists nothing that was not released.
 #   release-checks.sh publish-deployments <deployment id>...
 #       Publish validated Central Portal deployments and wait until each is PUBLISHED. Nothing is published unless
 #       every one is VALIDATED (or already PUBLISHED, which is skipped); if a publish call still fails after retries,
@@ -405,6 +406,7 @@ rehearse() {
   start_stand_in
   log="$portal/publish.log"
   KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_API_URL="http://127.0.0.1:$(cat "$portal/port")/api/v1" \
+    KOTLIN_TOOLCHAIN_KLIBS_IO_API_URL="http://127.0.0.1:$(cat "$portal/port")/notify/artifacts" \
     KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME=dry-run KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD=dry-run \
     KOTLIN_TOOLCHAIN_SIGNING_KEY="$(cat "$key")" ./kotlin publish mavenCentral 2>&1 | tee "$log"
   status="${PIPESTATUS[0]}"
@@ -429,7 +431,8 @@ rehearse() {
   logged="$(deployment_id "$log" | sort | tr '\n' ' ')"
   made="$(for id in "$portal"/upload-*.id; do cat "$id"; echo; done | sort | tr '\n' ' ')"
   [ "$logged" = "$made" ] || die "the publish log names deployments '$logged', but the stand-in Portal made '$made'"
-  echo "ok   $# upload(s), equal to the checked bundles, logged as deployment(s) ${logged% }"
+  echo "ok   $# upload(s), equal to the checked bundles, logged as deployment(s) ${logged% };" \
+    "$(find "$portal" -name 'notify-*.json' | wc -l | tr -d ' ') klibs.io notification(s), kept on the stand-in"
 }
 
 # The Toolchain quotes each module's deployment id in backticks.
