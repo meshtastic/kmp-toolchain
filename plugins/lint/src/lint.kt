@@ -9,7 +9,10 @@ import org.jetbrains.amper.plugins.TaskAction
 import java.io.File
 import java.nio.file.Path
 import java.time.Year
+import kotlin.io.path.copyTo
 import kotlin.io.path.createParentDirectories
+import kotlin.io.path.deleteRecursively
+import kotlin.io.path.readBytes
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.listDirectoryEntries
@@ -19,13 +22,15 @@ import kotlin.io.path.relativeTo
 import kotlin.io.path.walk
 import kotlin.io.path.writeText
 
-// ktlint over every Kotlin source file, reading the repo's .editorconfig, a check that each file opens with the license
-// header, and a check that test names compile on Kotlin/Native.
+// ktlint over every Kotlin source file, reading the repo's .editorconfig, optionally after ktfmt, a check that each
+// file opens with the license header, and a check that test names compile on Kotlin/Native.
 @TaskAction(executionAvoidance = ExecutionAvoidance.Disabled)
 fun lint(
     @Input settings: Settings,
     moduleDirPath: String,
     @Input ktlintClasspath: Classpath,
+    @Input ktfmtClasspath: Classpath,
+    @Output workDir: Path,
     format: Boolean,
     @Output report: Path,
 ) {
@@ -45,33 +50,81 @@ fun lint(
     val headerProblems = settings.licenseHeader?.let { checkHeaders(it, files, moduleDir, format) }.orEmpty() +
         if (moduleYaml == null || declaresNative(moduleYaml)) checkTestNames(files, moduleDir) else emptyList()
 
+    val ktfmtStyle = settings.ktfmt?.let { style ->
+        requireNotNull(KTFMT_STYLES[style]) { "lint: ktfmt is `$style`, expected one of ${KTFMT_STYLES.keys}" }
+    }
+    val ktfmtProblems = when {
+        ktfmtStyle == null -> emptyList()
+        format -> { runKtfmt(ktfmtClasspath, ktfmtStyle, files); emptyList() }
+        else -> checkKtfmt(ktlintClasspath, ktfmtClasspath, ktfmtStyle, files, moduleDir, workDir)
+    } + headerProblems
+
+    val (exit, output) = runKtlint(ktlintClasspath, moduleDir, files, format)
+    report.writeText(output + ktfmtProblems.joinToString("\n"))
+    if (output.isNotBlank()) print(output)
+    ktfmtProblems.forEach(::println)
+    // A pattern that matches nothing is only a warning to ktlint, and would pass with nothing checked.
+    check("No files matched" !in output) { "ktlint matched none of the ${files.size} files it was given" }
+    check(exit == 0 && ktfmtProblems.isEmpty()) {
+        "lint found problems in ${moduleDir.name}" + if (format) "" else ": run `./kotlin do lintFormat` to fix what can be fixed"
+    }
+}
+
+private fun runKtlint(classpath: Classpath, dir: Path, files: List<Path>, format: Boolean): Pair<Int, String> {
     val command = buildList {
         add(ProcessHandle.current().info().command().orElse("java"))
         add("-cp")
-        add(ktlintClasspath.resolvedFiles.joinToString(File.pathSeparator))
+        add(classpath.resolvedFiles.joinToString(File.pathSeparator))
         add("com.pinterest.ktlint.Main")
         add("--relative")
         if (format) add("--format")
         // On stdin rather than argv, which Windows caps near 32k characters.
         add("--patterns-from-stdin")
     }
-    val process = ProcessBuilder(command).directory(moduleDir.toFile()).redirectErrorStream(true).start()
+    val process = ProcessBuilder(command).directory(dir.toFile()).redirectErrorStream(true).start()
     process.outputStream.bufferedWriter().use { stdin ->
-        files.forEach { stdin.write(it.relativeTo(moduleDir).toString().replace('\\', '/') + "\u0000") }
+        files.forEach { stdin.write(it.relativeTo(dir).toString().replace('\\', '/') + "\u0000") }
     }
     // ktlint's embedded compiler warns about sun.misc.Unsafe on newer JREs; that says nothing about the code.
     val output = process.inputStream.bufferedReader().readLines()
         .filterNot { it.startsWith("WARNING: ") && ("Unsafe" in it || "terminally deprecated" in it) }
         .joinToString("") { "$it\n" }
-    val exit = process.waitFor()
-    report.writeText(output + headerProblems.joinToString("\n"))
-    if (output.isNotBlank()) print(output)
-    headerProblems.forEach(::println)
-    // A pattern that matches nothing is only a warning to ktlint, and would pass with nothing checked.
-    check("No files matched" !in output) { "ktlint matched none of the ${files.size} files it was given" }
-    check(exit == 0 && headerProblems.isEmpty()) {
-        "lint found problems in ${moduleDir.name}" + if (format) "" else ": run `./kotlin do lintFormat` to fix what can be fixed"
+    return process.waitFor() to output
+}
+
+private val KTFMT_STYLES = mapOf("kotlinlang" to "--kotlinlang-style", "google" to "--google-style", "meta" to "--meta-style")
+
+// ktfmt reads max_line_length and indents from the .editorconfig above each file. Batched to stay under argv limits.
+private fun runKtfmt(classpath: Classpath, styleFlag: String, files: List<Path>) = files.chunked(200).forEach { batch ->
+    val command = listOf(
+        ProcessHandle.current().info().command().orElse("java"), "-cp", classpath.resolvedFiles.joinToString(File.pathSeparator),
+        "com.facebook.ktfmt.cli.Main", styleFlag, "--enable-editorconfig", "--quiet",
+    ) + batch.map { it.toString() }
+    val process = ProcessBuilder(command).redirectErrorStream(true).start()
+    val output = process.inputStream.bufferedReader().readText()
+    check(process.waitFor() == 0) { "ktfmt failed:\n$output" }
+}
+
+// ktlint can undo some of ktfmt's choices (import order), so ktfmt alone never settles. The check runs the whole chain
+// on copies under the task's directory, still below the repo's .editorconfig, and reports each file it would change.
+@OptIn(kotlin.io.path.ExperimentalPathApi::class)
+private fun checkKtfmt(
+    ktlintClasspath: Classpath,
+    ktfmtClasspath: Classpath,
+    styleFlag: String,
+    files: List<Path>,
+    moduleDir: Path,
+    workDir: Path,
+): List<String> {
+    workDir.deleteRecursively()
+    val copyRoot = workDir.resolve(moduleDir.name)
+    val copies = files.map { file ->
+        copyRoot.resolve(file.relativeTo(moduleDir).toString()).also { file.copyTo(it.createParentDirectories()) }
     }
+    runKtfmt(ktfmtClasspath, styleFlag, copies)
+    runKtlint(ktlintClasspath, copyRoot, copies, format = true)
+    return files.zip(copies).filterNot { (file, copy) -> file.readBytes().contentEquals(copy.readBytes()) }
+        .map { (file, _) -> "${file.relativeTo(moduleDir)}: not formatted as ktfmt then ktlint leave it" }
 }
 
 private fun checkHeaders(headerFile: Path, files: List<Path>, moduleDir: Path, format: Boolean): List<String> {

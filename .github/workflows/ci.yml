@@ -129,6 +129,36 @@ jobs:
           ./kotlin do detektFormat -m example-jvm
           ./kotlin check detekt -m example-jvm
 
+      # A rule-set jar enables its rules by being on the classpath; composeRules decides whether it is.
+      - name: detekt Compose rules fire only when enabled
+        run: |
+          set -u
+          f=example-jvm/src/org/meshtastic/example/jvm/Composable.kt
+          sed -n '1,/^package/p' example-jvm/src/org/meshtastic/example/jvm/Shout.kt > "$f"
+          printf '\nannotation class Composable\n\n@Composable\ninternal fun lowerCaseScreen() {\n    println("screen")\n}\n' >> "$f"
+          ./kotlin check detekt -m example-jvm
+          sed -i '/^  detekt:$/{n;s|$|\n    composeRules: true|}' example-jvm/module.yaml
+          if ./kotlin check detekt -m example-jvm; then echo "::error::a lower-case composable passed with composeRules on"; exit 1; fi
+          git checkout -- example-jvm && git clean -fdq example-jvm
+
+      # ktlint reorders some of ktfmt's output, so the check runs the pair and lintFormat applies it. ktfmt reflows
+      # KDoc, which ktlint leaves alone.
+      - name: lint runs ktfmt before ktlint
+        run: |
+          set -u
+          sed -i '/^  lint:$/{n;s|$|\n    ktfmt: kotlinlang|}' example-jvm/module.yaml
+          ./kotlin check lint -m example-jvm
+          printf '\n/**\n * Doubles   x.\n */\ninternal fun twice(x: Int): Int = x * 2\n' >> example-jvm/src/org/meshtastic/example/jvm/Shout.kt
+          if ./kotlin check lint -m example-jvm; then echo "::error::ktfmt-unformatted code passed lint"; exit 1; fi
+          # ktlint alone accepts it: the failure above is ktfmt's.
+          sed -i '/^    ktfmt: kotlinlang$/d' example-jvm/module.yaml
+          ./kotlin check lint -m example-jvm
+          sed -i '/^  lint:$/{n;s|$|\n    ktfmt: kotlinlang|}' example-jvm/module.yaml
+          # shellcheck disable=SC1010 # `do` is the Toolchain's command, not a loop keyword
+          ./kotlin do lintFormat -m example-jvm
+          ./kotlin check lint -m example-jvm
+          git checkout -- example-jvm && git clean -fdq example-jvm
+
       # A merged dump names a group of targets by an alias (`// Alias: linux => [linuxArm64, linuxX64]`); the check
       # compares the targets behind it. A second Linux target gives the example such a group.
       - name: abi additionsAllowed reads target aliases
