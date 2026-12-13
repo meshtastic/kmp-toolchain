@@ -23,6 +23,7 @@ import kotlin.io.path.isRegularFile
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.name
 import kotlin.io.path.pathString
+import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
 private enum class Mode { Check, Baseline, Format }
@@ -52,19 +53,24 @@ fun runDetectForFormat(
     runDetekt(settings, Path.of(moduleDir), detektClasspath, outputXmlReport, Mode.Format)
 }
 
-private fun sourceDirs(moduleDir: Path, includeTests: Boolean): List<Path> = moduleDir.listDirectoryEntries()
-    .filter { dir ->
-        dir.isDirectory() && listOfNotNull("src", "test".takeIf { includeTests })
-            .any { dir.name == it || dir.name.startsWith("$it@") }
-    }
-    .flatMap { dir ->
-        if (dir.name == "src" && dir.resolve("main").isDirectory()) mavenLikeSourceSets(dir, includeTests) else listOf(dir)
-    }
-    .sorted()
+private val MAVEN_LIKE = Regex("^layout:\\s*maven-like\\s*\$", RegexOption.MULTILINE)
 
-// `layout: maven-like` keeps every source set under src/ (src/main, src/test), so tests are told apart one level down.
+private fun sourceDirs(moduleDir: Path, includeTests: Boolean, sourceSets: List<String>): List<Path> {
+    val mavenLike = moduleDir.resolve("module.yaml").takeIf { it.isRegularFile() }?.readText()
+        ?.let { MAVEN_LIKE.containsMatchIn(it) } == true
+    return moduleDir.listDirectoryEntries()
+        .filter { dir ->
+            dir.isDirectory() && listOfNotNull("src", "test".takeIf { includeTests })
+                .any { dir.name == it || dir.name.startsWith("$it@") }
+        }
+        .filter { sourceSets.isEmpty() || it.name in sourceSets }
+        .flatMap { dir -> if (mavenLike && dir.name == "src") mavenLikeSourceSets(dir, includeTests) else listOf(dir) }
+        .sorted()
+}
+
+// `layout: maven-like` (JVM only) keeps both source sets under src/, as src/main and src/test.
 private fun mavenLikeSourceSets(src: Path, includeTests: Boolean): List<Path> = src.listDirectoryEntries()
-    .filter { it.isDirectory() && (includeTests || !it.name.startsWith("test")) }
+    .filter { it.isDirectory() && (includeTests || it.name != "test") }
 
 private fun runDetekt(
     settings: Settings,
@@ -73,8 +79,7 @@ private fun runDetekt(
     outputXmlReport: Path?,
     mode: Mode,
 ) {
-    val dirs = sourceDirs(moduleDir, settings.includeTests)
-        .filter { settings.sourceSets.isEmpty() || it.name in settings.sourceSets }
+    val dirs = sourceDirs(moduleDir, settings.includeTests, settings.sourceSets)
     if (dirs.isEmpty()) return
     outputXmlReport?.createParentDirectories()
     val baselineFile = moduleDir.resolve(settings.baselineFile)

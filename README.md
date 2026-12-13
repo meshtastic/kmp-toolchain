@@ -127,7 +127,7 @@ module's JVM compile first. It's adapted from JetBrains' detekt plugin, under Ap
 | `configFile` | Module-relative path | None | The detekt config. |
 | `formatting` | `true`, `false` | `false` | Adds detekt's ktlint-based rules and the `detektFormat` command. |
 | `includeTests` | `true`, `false` | `true` | Analyzes `test` and `test@*` directories (`src/test*` in a maven-like module) as well as `src` and `src@*`. |
-| `sourceSets` | Directory names, such as `[src, src@jvm, test]` | Every directory | Limits the analysis to these directories; absent ones are skipped. |
+| `sourceSets` | Directory names, such as `[src, src@jvm, test]` | Every directory | Limits the analysis to these top-level directories; absent ones are skipped. In a maven-like module `src` covers `src/main` and `src/test`. |
 
 ```yaml
 plugins:

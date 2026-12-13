@@ -141,6 +141,10 @@ jobs:
           ./kotlin check detekt -m $m
           sed -i 's|^    includeTests: false$|    includeTests: true|' $m/module.yaml
           if ./kotlin check detekt -m $m; then echo "::error::includeTests: true skipped a maven-like module's tests"; exit 1; fi
+          # sourceSets names top-level directories, so src still reaches src/main.
+          sed -i 's|^    includeTests: true$|    includeTests: false\n    sourceSets: [src]|' $m/module.yaml
+          printf '\ninternal fun emptyMain() {}\n' >> $m/src/main/kotlin/org/meshtastic/example/jvm/Shout.kt
+          if ./kotlin check detekt -m $m; then echo "::error::sourceSets: [src] analyzed nothing in a maven-like module"; exit 1; fi
           git checkout -- $m && git clean -fdq $m
 
       # A rule-set jar enables its rules by being on the classpath; composeRules decides whether it is.
