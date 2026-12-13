@@ -20,8 +20,8 @@ inputs:
     default: ""
   modules:
     description: >-
-      The published modules, space-separated. Each one's prepareMavenCentralBundle task builds its Central bundle, and
-      publish mavenCentral uploads each as its own deployment.
+      The published modules, space-separated. One kotlin package --format=maven-central-bundle builds every module's
+      Central bundle, and publish mavenCentral uploads each as its own deployment.
     default: ""
   working-directory:
     description: Directory holding the ./kotlin wrapper, relative to the workspace.
@@ -105,10 +105,11 @@ runs:
         : "${V:?version is required}" "${MODULES:?modules is required}"
         export MAVEN_LOCAL="${MAVEN_LOCAL:-$RUNNER_TEMP/m2}"
         echo "MAVEN_LOCAL=$MAVEN_LOCAL" >> "$GITHUB_ENV"
-        bundles=() tasks=()
+        bundles=() package_modules=()
         for m in $MODULES; do
+          # Where the bundle task that package runs writes it; publish mavenCentral uploads the same file.
           bundles+=("$PWD/build/tasks/_${m}_prepareMavenCentralBundle/${m}-central-bundle.zip")
-          tasks+=(":$m:prepareMavenCentralBundle")
+          package_modules+=(-m "$m")
         done
         echo "KOTLIN_TOOLCHAIN_PUBLISH_BUNDLES=${bundles[*]}" >> "$GITHUB_ENV"
         refused=""
@@ -139,8 +140,7 @@ runs:
         # The bundle is what publish mavenCentral uploads; checking it against Maven Local, which is attested, keeps
         # the attestation honest. The digest outlives the re-signing every publish does.
         check_bundle() {
-          local t
-          for t in "${tasks[@]}"; do ./kotlin task "$t" || return 1; done
+          ./kotlin package --format=maven-central-bundle "${package_modules[@]}" || return 1
           bash "$RC" bundle "$V" "${bundles[@]}" &&
             bash "$RC" bundle-digest "${bundles[@]}" > "$RUNNER_TEMP/bundle.sha256"
         }
