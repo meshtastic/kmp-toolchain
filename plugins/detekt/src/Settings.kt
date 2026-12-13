@@ -26,4 +26,7 @@ interface Settings {
 
     /** Enable detekt's ktlint-based formatting rules, and let `./kotlin do detektFormat` apply their fixes. */
     val formatting: Boolean get() = false
+
+    /** Enable the Compose rules (io.nlopez.compose.rules), configured under `Compose:` in [configFile]. */
+    val composeRules: Boolean get() = false
 }

@@ -77,10 +77,10 @@ private fun runDetekt(
     val args = buildList {
         add(DETEKT_MAIN_CLASS)
         add("--input")
-        add(dirs.joinToString(",")) // detekt's --input is comma-separated
+        add(dirs.joinToString(File.pathSeparator)) // detekt 2 splits --input and --config on the path separator
         // detekt reads several configs with the last one winning, so the user's config layers on the defaults.
         val configs = listOfNotNull(defaults?.pathString, settings.configFile?.pathString)
-        if (configs.isNotEmpty()) { add("--config"); add(configs.joinToString(",")) }
+        if (configs.isNotEmpty()) { add("--config"); add(configs.joinToString(File.pathSeparator)) }
         // The patched copy holds only the core defaults; the formatting rule set's defaults still come from detekt.
         if (defaults != null) add("--build-upon-default-config")
         if (mode == Mode.Baseline) {
@@ -90,12 +90,13 @@ private fun runDetekt(
             add("--baseline"); add(baselineFile.pathString)
         }
         if (mode == Mode.Format) add("--auto-correct")
-        if (outputXmlReport != null) { add("--report"); add("xml:$outputXmlReport") }
+        if (outputXmlReport != null) { add("--report"); add("checkstyle:$outputXmlReport") }
     }
 
-    // The formatting jar enables its rule set just by being on the classpath, so it is left off unless asked for.
+    // A rule-set jar enables its rules just by being on the classpath, so each is left off unless asked for.
     val classpath = detektClasspath.resolvedFiles
-        .filter { settings.formatting || !it.fileName.toString().startsWith("detekt-formatting") }
+        .filter { settings.formatting || !it.fileName.toString().startsWith("detekt-rules-ktlint-wrapper") }
+        .filter { settings.composeRules || "/io/nlopez/compose/rules/" !in it.pathString.replace('\\', '/') }
     val commandLine = buildList {
         add(ProcessHandle.current().info().command().orElse("java"))
         add("-cp")
@@ -141,4 +142,4 @@ private fun defaultConfigWithTestDirs(detektClasspath: Classpath): Path {
     return Files.createTempFile("detekt-defaults", ".yml").also { it.writeText(patched) }
 }
 
-private const val DETEKT_MAIN_CLASS = "io.gitlab.arturbosch.detekt.cli.Main"
+private const val DETEKT_MAIN_CLASS = "dev.detekt.cli.Main"
