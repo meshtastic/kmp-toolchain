@@ -126,7 +126,7 @@ module's JVM compile first. It's adapted from JetBrains' detekt plugin, under Ap
 | `composeRules` | `true`, `false` | `false` | Adds the [Compose rules](https://mrmans0n.github.io/compose-rules/), configured under `Compose:` in `configFile`. |
 | `configFile` | Module-relative path | None | The detekt config. |
 | `formatting` | `true`, `false` | `false` | Adds detekt's ktlint-based rules and the `detektFormat` command. |
-| `includeTests` | `true`, `false` | `true` | Analyzes `test` and `test@*` directories as well as `src` and `src@*`. |
+| `includeTests` | `true`, `false` | `true` | Analyzes `test` and `test@*` directories (`src/test*` in a maven-like module) as well as `src` and `src@*`. |
 | `sourceSets` | Directory names, such as `[src, src@jvm, test]` | Every directory | Limits the analysis to these directories; absent ones are skipped. |
 
 ```yaml
@@ -143,7 +143,7 @@ exempts `test@*` directories as well, when `configFile` is unset or `buildUponDe
 The plugin runs detekt 2, whose rule and config names differ from 1.x, so a config written for 1.x needs updating
 and a baseline is rewritten with `./kotlin do updateDetektBaseline`.
 
-With `formatting: true`, `./kotlin do detektFormat` applies the formatting rules' fixes. Those rules come from an older
+With `formatting: true`, `./kotlin do detektFormat` applies the formatting rules' fixes. Those rules come from a different
 ktlint than the one `lint` runs.
 
 ### dokka
@@ -221,9 +221,11 @@ plugins:
     excludes: [Generated.kt]
 ```
 
-ktfmt reads `max_line_length` and indents from `.editorconfig`, like ktlint. ktlint can change what ktfmt wrote,
-such as the import order, so with `ktfmt` set the check runs both on copies of the sources and reports each file the
-pair would change; `lintFormat` runs ktfmt, then ktlint, in place.
+ktfmt reads `max_line_length` and indents from `.editorconfig`, like ktlint. ktlint can change what ktfmt wrote, such as
+the import order, so with `ktfmt` set the check runs both on copies of the sources and reports each file the pair would
+change; `lintFormat` runs ktfmt, then ktlint, in place. The copies sit under the task's build directory, so a module's
+own `.editorconfig`, or a section anchored to a module path, does not reach them: keep ktfmt's settings in the root
+file.
 
 The test-name check skips `test@jvm`, `test@android`, and web test directories. It also skips a module whose `product`
 in `module.yaml` declares no native platform.

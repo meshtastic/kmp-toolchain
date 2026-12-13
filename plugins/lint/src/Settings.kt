@@ -13,5 +13,5 @@ interface Settings {
     val excludes: List<String> get() = emptyList()
 
     /** `kotlinlang`, `google` or `meta`: format with ktfmt in that style before ktlint, as Spotless chains them. */
-    val ktfmt: String? get() = null
+    val ktfmt: String?
 }

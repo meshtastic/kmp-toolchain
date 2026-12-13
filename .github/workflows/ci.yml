@@ -129,6 +129,20 @@ jobs:
           ./kotlin do detektFormat -m example-jvm
           ./kotlin check detekt -m example-jvm
 
+      # A maven-like module keeps its tests under src/test, which includeTests decides on like a top-level test/.
+      - name: detekt skips a maven-like module's tests unless includeTests
+        run: |
+          set -u
+          m=example-jvm
+          mv $m/src $m/kotlin && mkdir -p $m/src/main $m/src/test && mv $m/kotlin $m/src/main/kotlin && mv $m/test $m/src/test/kotlin
+          sed -i 's|^product: jvm/lib$|product: jvm/lib\nlayout: maven-like|' $m/module.yaml
+          sed -i '/^  detekt:$/{n;s|$|\n    includeTests: false|}' $m/module.yaml
+          printf '\ninternal fun emptyHelper() {}\n' >> $m/src/test/kotlin/org/meshtastic/example/jvm/ShoutTest.kt
+          ./kotlin check detekt -m $m
+          sed -i 's|^    includeTests: false$|    includeTests: true|' $m/module.yaml
+          if ./kotlin check detekt -m $m; then echo "::error::includeTests: true skipped a maven-like module's tests"; exit 1; fi
+          git checkout -- $m && git clean -fdq $m
+
       # A rule-set jar enables its rules by being on the classpath; composeRules decides whether it is.
       - name: detekt Compose rules fire only when enabled
         run: |
@@ -155,6 +169,13 @@ jobs:
           ./kotlin check lint -m example-jvm
           sed -i '/^  lint:$/{n;s|$|\n    ktfmt: kotlinlang|}' example-jvm/module.yaml
           # shellcheck disable=SC1010 # `do` is the Toolchain's command, not a loop keyword
+          ./kotlin do lintFormat -m example-jvm
+          ./kotlin check lint -m example-jvm
+          # ktfmt sorts an alias among the imports and ktlint moves it last: the check has to end where lintFormat does.
+          d=example-jvm/src/org/meshtastic/example/jvm
+          { sed -n '1,/^package/p' $d/Shout.kt; printf '\nimport java.util.Locale\nimport kotlin.math.abs as absolute\nimport kotlin.math.max\n\ninternal fun loudMax(a: Int, b: Int): String = max(absolute(a), b).toString().uppercase(Locale.ROOT)\n'; } > $d/LoudMax.kt
+          if ./kotlin check lint -m example-jvm; then echo "::error::ktfmt's import order passed ktlint"; exit 1; fi
+          # shellcheck disable=SC1010
           ./kotlin do lintFormat -m example-jvm
           ./kotlin check lint -m example-jvm
           git checkout -- example-jvm && git clean -fdq example-jvm

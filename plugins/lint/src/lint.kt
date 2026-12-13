@@ -35,6 +35,9 @@ fun lint(
     @Output report: Path,
 ) {
     val moduleDir = Path.of(moduleDirPath)
+    val ktfmtStyle = settings.ktfmt?.let { style ->
+        requireNotNull(KTFMT_STYLES[style]) { "lint: ktfmt is `$style`, expected one of ${KTFMT_STYLES.keys}" }
+    }
     val files = moduleDir.listDirectoryEntries()
         .filter { it.isDirectory() && sourceSetOf(it.name) != null }
         .flatMap { dir -> dir.walk().filter { it.isRegularFile() && it.name.endsWith(".kt") }.toList() }
@@ -50,12 +53,9 @@ fun lint(
     val headerProblems = settings.licenseHeader?.let { checkHeaders(it, files, moduleDir, format) }.orEmpty() +
         if (moduleYaml == null || declaresNative(moduleYaml)) checkTestNames(files, moduleDir) else emptyList()
 
-    val ktfmtStyle = settings.ktfmt?.let { style ->
-        requireNotNull(KTFMT_STYLES[style]) { "lint: ktfmt is `$style`, expected one of ${KTFMT_STYLES.keys}" }
-    }
     val ktfmtProblems = when {
         ktfmtStyle == null -> emptyList()
-        format -> { runKtfmt(ktfmtClasspath, ktfmtStyle, files); emptyList() }
+        format -> { runKtfmt(ktfmtClasspath, ktfmtStyle, files, workDir); emptyList() }
         else -> checkKtfmt(ktlintClasspath, ktfmtClasspath, ktfmtStyle, files, moduleDir, workDir)
     } + headerProblems
 
@@ -94,12 +94,15 @@ private fun runKtlint(classpath: Classpath, dir: Path, files: List<Path>, format
 
 private val KTFMT_STYLES = mapOf("kotlinlang" to "--kotlinlang-style", "google" to "--google-style", "meta" to "--meta-style")
 
-// ktfmt reads max_line_length and indents from the .editorconfig above each file. Batched to stay under argv limits.
-private fun runKtfmt(classpath: Classpath, styleFlag: String, files: List<Path>) = files.chunked(200).forEach { batch ->
+// ktfmt reads max_line_length and indents from the .editorconfig above each file. Its arguments go in an @argfile, as
+// argv on Windows is capped near 32k characters; ktfmt takes one only as its sole argument.
+private fun runKtfmt(classpath: Classpath, styleFlag: String, files: List<Path>, workDir: Path) {
+    val argFile = workDir.resolve("ktfmt.args").createParentDirectories()
+    argFile.writeText((listOf(styleFlag, "--enable-editorconfig", "--quiet") + files.map { it.toString() }).joinToString("") { "$it\n" })
     val command = listOf(
         ProcessHandle.current().info().command().orElse("java"), "-cp", classpath.resolvedFiles.joinToString(File.pathSeparator),
-        "com.facebook.ktfmt.cli.Main", styleFlag, "--enable-editorconfig", "--quiet",
-    ) + batch.map { it.toString() }
+        "com.facebook.ktfmt.cli.Main", "@$argFile",
+    )
     val process = ProcessBuilder(command).redirectErrorStream(true).start()
     val output = process.inputStream.bufferedReader().readText()
     check(process.waitFor() == 0) { "ktfmt failed:\n$output" }
@@ -117,12 +120,13 @@ private fun checkKtfmt(
     workDir: Path,
 ): List<String> {
     workDir.deleteRecursively()
-    val copyRoot = workDir.resolve(moduleDir.name)
+    val copyRoot = workDir.resolve("copies").resolve(moduleDir.name)
     val copies = files.map { file ->
         copyRoot.resolve(file.relativeTo(moduleDir).toString()).also { file.copyTo(it.createParentDirectories()) }
     }
-    runKtfmt(ktfmtClasspath, styleFlag, copies)
-    runKtlint(ktlintClasspath, copyRoot, copies, format = true)
+    runKtfmt(ktfmtClasspath, styleFlag, copies, workDir)
+    val (_, output) = runKtlint(ktlintClasspath, copyRoot, copies, format = true)
+    check("No files matched" !in output) { "ktlint matched none of the ${copies.size} copies it was given" }
     return files.zip(copies).filterNot { (file, copy) -> file.readBytes().contentEquals(copy.readBytes()) }
         .map { (file, _) -> "${file.relativeTo(moduleDir)}: not formatted as ktfmt then ktlint leave it" }
 }
