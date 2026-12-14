@@ -18,7 +18,7 @@ interface Settings {
     /** The baseline, relative to the module directory. */
     val baselineFile: String get() = "detekt/baseline.xml"
 
-    /** Analyze test directories (`test`, `test@*`) as well as `src` and `src@*`. */
+    /** Analyze test directories (`test`, `test@*`, and `src/test*` in a maven-like module) as well as the sources. */
     val includeTests: Boolean get() = true
 
     /** When not empty, only these source directories, such as `[src, src@jvm, test]`; absent ones are skipped. */
@@ -26,4 +26,7 @@ interface Settings {
 
     /** Enable detekt's ktlint-based formatting rules, and let `./kotlin do detektFormat` apply their fixes. */
     val formatting: Boolean get() = false
+
+    /** Enable the Compose rules (io.nlopez.compose.rules), configured under `Compose:` in [configFile]. */
+    val composeRules: Boolean get() = false
 }

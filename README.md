@@ -123,10 +123,11 @@ module's JVM compile first. It's adapted from JetBrains' detekt plugin, under Ap
 | --- | --- | --- | --- |
 | `baselineFile` | Module-relative path | `detekt/baseline.xml` | The baseline the check reads when it exists. |
 | `buildUponDefaultConfig` | `true`, `false` | `false` | Layers `configFile` on detekt's default config. |
+| `composeRules` | `true`, `false` | `false` | Adds the [Compose rules](https://mrmans0n.github.io/compose-rules/), configured under `Compose:` in `configFile`. |
 | `configFile` | Module-relative path | None | The detekt config. |
 | `formatting` | `true`, `false` | `false` | Adds detekt's ktlint-based rules and the `detektFormat` command. |
-| `includeTests` | `true`, `false` | `true` | Analyzes `test` and `test@*` directories as well as `src` and `src@*`. |
-| `sourceSets` | Directory names, such as `[src, src@jvm, test]` | Every directory | Limits the analysis to these directories; absent ones are skipped. |
+| `includeTests` | `true`, `false` | `true` | Analyzes `test` and `test@*` directories (`src/test*` in a maven-like module, which `layout: maven-like` in its own `module.yaml` marks) as well as `src` and `src@*`. |
+| `sourceSets` | Directory names, such as `[src, src@jvm, test]` | Every directory | Limits the analysis to these top-level directories; absent ones are skipped. In a maven-like module `src` covers `src/main` and `src/test`. |
 
 ```yaml
 plugins:
@@ -139,7 +140,10 @@ plugins:
 detekt's default config exempts `test` directories from some rules. The plugin uses its own copy of that config, which
 exempts `test@*` directories as well, when `configFile` is unset or `buildUponDefaultConfig` is `true`.
 
-With `formatting: true`, `./kotlin do detektFormat` applies the formatting rules' fixes. Those rules come from an older
+The plugin runs detekt 2, whose rule and config names differ from 1.x, so a config written for 1.x needs updating
+and a baseline is rewritten with `./kotlin do updateDetektBaseline`.
+
+With `formatting: true`, `./kotlin do detektFormat` applies the formatting rules' fixes. Those rules come from a different
 ktlint than the one `lint` runs.
 
 ### dokka
@@ -197,7 +201,7 @@ spaces, and the agent's argument holds the checkout's path, so that path can't c
 
 `./kotlin check lint` runs three checks over the module's `src*` and `test*` directories:
 
-- ktlint, with the rules in `.editorconfig`.
+- ktlint, with the rules in `.editorconfig`, after ktfmt when `ktfmt` is set.
 - The license header every Kotlin file opens with, when `licenseHeader` is set.
 - Test names Kotlin/Native accepts: a backticked test name can't contain a comma or a parenthesis.
 
@@ -206,6 +210,7 @@ spaces, and the agent's argument holds the checkout's path, so that path can't c
 | Setting | Values | Default | Effect |
 | --- | --- | --- | --- |
 | `excludes` | File names | None | Files left out of lint, such as generated sources their generator already formats. |
+| `ktfmt` | `kotlinlang`, `google`, `meta` | None | Formats with ktfmt in that style before ktlint, as Spotless chains them. |
 | `licenseHeader` | Module-relative path | None | The header file. `$YEAR` in it matches any year, and `lintFormat` stamps the current one. |
 
 ```yaml
@@ -215,6 +220,13 @@ plugins:
     licenseHeader: ../config/license-header.txt
     excludes: [Generated.kt]
 ```
+
+ktfmt reads `max_line_length` and indents from `.editorconfig`, like ktlint. ktlint can change what ktfmt wrote, such as
+the import order or a call chained after a lambda, so with `ktfmt` set the pair runs on copies of the sources until each
+file stops changing or repeats, as Spotless does. A file that flips between states settles on the shortest. The check
+reports each file whose settled text differs, and `lintFormat` writes it. The copies sit under the task's build
+directory, so a module's own `.editorconfig`, or a section anchored to a module path, does not reach them: keep ktfmt's
+settings in the root file.
 
 The test-name check skips `test@jvm`, `test@android`, and web test directories. It also skips a module whose `product`
 in `module.yaml` declares no native platform.
