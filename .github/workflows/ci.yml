@@ -37,6 +37,9 @@ jobs:
       - name: Checks (abi, lint, detekt, sqldelight)
         run: ./kotlin check abi lint detekt sqldelight -m example -m example-jvm
 
+      - name: flatpak-sources unit tests
+        run: ./kotlin test -p jvm -m flatpak-sources
+
       - name: Kover agent
         run: |
           # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
