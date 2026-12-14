@@ -165,10 +165,10 @@ class GeneratorTest {
     }
 
     @Test
-    fun `a warm build that provisioned a JDK fails and names JAVA_HOME`() {
+    fun `a warm build that provisioned a JDK fails and names JAVA_HOME, even when skipped`() {
         val f = Fixture()
         f.file("download.cache/ab12cd34ef-jdks.json.xz", "feed")
-        val e = assertFailsWith<GenerationFailed> { generate(f.input(FakeRemote(emptyMap()))) }
+        val e = assertFailsWith<GenerationFailed> { generate(f.input(FakeRemote(emptyMap()), settings(skipDownloads = listOf("jdks")))) }
         assertTrue(e.problems.single().contains("JAVA_HOME"))
     }
 
@@ -183,6 +183,7 @@ class GeneratorTest {
     fun `the build snippet exports the SDK extension JDK and the two cache directories`() {
         val snippet = generate(Fixture().input(FakeRemote(emptyMap()))).envSnippet
         assertTrue("export JAVA_HOME=\"/usr/lib/sdk/openjdk25/jvm/openjdk-25\"" in snippet)
+        assertTrue("[ -x \"\$JAVA_HOME/bin/java\" ] ||" in snippet)
         assertTrue("KOTLIN_SHARED_CACHE_DIR=\"\$PWD/cache/shared\"" in snippet)
     }
 

@@ -74,6 +74,7 @@ internal fun envSnippet(destPrefix: String, javaHome: String): String = """
     # during the build, so they must live in the build directory, as the staged sources do. JAVA_HOME must name a JDK of
     # the module's major version: otherwise the Toolchain fetches its JDK feed and a JDK from the network.
     export JAVA_HOME="$javaHome"
+    [ -x "${'$'}JAVA_HOME/bin/java" ] || { echo "JAVA_HOME=${'$'}JAVA_HOME has no bin/java: add the JDK SDK extension" >&2; exit 1; }
     export KOTLIN_CLI_NO_WELCOME_BANNER=1
     export KOTLIN_CLI_BOOTSTRAP_CACHE_DIR="${'$'}PWD/$destPrefix/bootstrap"
     export KOTLIN_SHARED_CACHE_DIR="${'$'}PWD/$destPrefix/shared"
@@ -242,11 +243,11 @@ private fun downloadSources(input: GeneratorInput, problems: MutableList<String>
     for (file in dir.listDirectoryEntries().filter { it.isRegularFile() && it.extension != "meta" }.sortedBy { it.name }) {
         // `<10 hex>-<file name>`; the prefix is the Toolchain's and is reproduced as is.
         val plain = file.name.substringAfter('-')
-        if (s.skipDownloads.any { plain.startsWith(it) }) continue
         if (plain == "jdks.json.xz") {
             problems += "download.cache/${file.name}: the warm build provisioned a JDK; rerun it with JAVA_HOME set to a JDK of the module's major version and no jdk.distributions on the module"
             continue
         }
+        if (s.skipDownloads.any { plain.startsWith(it) }) continue
         val meta = dir.resolve(file.name + ".meta")
         val url = s.downloadUrls[plain] ?: builtInUrl(plain)
         if (url == null) {
