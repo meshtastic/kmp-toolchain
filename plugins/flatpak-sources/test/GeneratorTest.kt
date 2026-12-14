@@ -51,8 +51,8 @@ private class Fixture {
 
     fun file(rel: String, text: String): Path = shared.resolve(rel).also { it.parent.createDirectories(); it.writeText(text) }
 
-    fun input(remote: Remote, settings: GeneratorSettings = settings(), catalog: String? = null) =
-        GeneratorInput(shared, bootstrap, WRAPPER, settings, remote, catalog)
+    fun input(remote: Remote, settings: GeneratorSettings = settings(), hostOs: String = "Linux") =
+        GeneratorInput(shared, bootstrap, WRAPPER, settings, remote, hostOs)
 }
 
 private fun settings(
@@ -60,7 +60,7 @@ private fun settings(
     probe: Boolean = true,
     downloadUrls: Map<String, String> = emptyMap(),
     skipDownloads: List<String> = emptyList(),
-) = GeneratorSettings(repositories, "cache", listOf("-sources.jar"), true, true, probe, 2, downloadUrls, skipDownloads)
+) = GeneratorSettings(repositories, "cache", listOf("-sources.jar"), "/usr/lib/sdk/openjdk25/jvm/openjdk-25", probe, 2, downloadUrls, skipDownloads)
 
 class GeneratorTest {
     @Test
@@ -131,36 +131,59 @@ class GeneratorTest {
     }
 
     @Test
-    fun `a downloaded JDK maps through the catalog by checksum and keeps its meta file`() {
+    fun `a download no rule maps fails unless it is skipped or given a URL`() {
         val f = Fixture()
-        val body = "jdk-archive"
-        f.file("download.cache/ab12-OpenJDK21U.tar.gz", body)
-        f.file("download.cache/ab12-OpenJDK21U.tar.gz.meta", "size:11\nsha256:x\n")
-        val sha = MessageDigest.getInstance("SHA-256").digest(body.toByteArray()).joinToString("") { "%02x".format(it) }
-        val catalog = """{"url": "https://example.org/jdk.tar.gz", "package_type": "targz", "sha256": "$sha"}"""
-        val sources = generate(f.input(FakeRemote(emptyMap()), catalog = catalog)).sources
-        assertEquals("https://example.org/jdk.tar.gz", sources.single { it.type == "file" }.url)
-        assertEquals("ab12-OpenJDK21U.tar.gz.meta", sources.single { it.destFilename?.endsWith(".meta") == true }.destFilename)
-    }
-
-    @Test
-    fun `a download no rule maps fails unless it is skipped`() {
-        val f = Fixture()
-        f.file("download.cache/ab12-node-v1.tar.gz", "n")
+        // 60e32db831 is the first 10 hex of sha256("https://n/node-v1.tar.gzV1"), computed with shasum.
+        f.file("download.cache/60e32db831-node-v1.tar.gz", "n")
         assertFailsWith<GenerationFailed> { generate(f.input(FakeRemote(emptyMap()))) }
         val skipped = generate(f.input(FakeRemote(emptyMap()), settings(skipDownloads = listOf("node-")))).sources
         assertTrue(skipped.none { it.destFilename?.contains("node") == true })
-        val mapped = generate(f.input(FakeRemote(emptyMap()), settings(downloadUrls = mapOf("node-v1.tar.gz" to "https://n/x")))).sources
-        assertEquals("https://n/x", mapped.single { it.type == "file" }.url)
+        val mapped = generate(f.input(FakeRemote(emptyMap()), settings(downloadUrls = mapOf("node-v1.tar.gz" to "https://n/node-v1.tar.gz")))).sources
+        assertEquals("https://n/node-v1.tar.gz", mapped.single { it.type == "file" }.url)
     }
 
     @Test
-    fun `maven metadata is reproduced inline at the same relative path`() {
+    fun `the JUnit console maps to Central and keeps its meta file`() {
         val f = Fixture()
-        f.file("caches/maven-metadata/org/x/lib/1.0/maven-metadata.xml", "<metadata/>")
-        val inline = generate(f.input(FakeRemote(emptyMap()))).sources.single { it.destFilename == "maven-metadata.xml" }
-        assertEquals("cache/shared/caches/maven-metadata/org/x/lib/1.0", inline.dest)
-        assertEquals("<metadata/>", inline.contents)
+        f.file("download.cache/943c0a421c-junit-platform-console-standalone-1.11.0.jar", "junit")
+        f.file("download.cache/943c0a421c-junit-platform-console-standalone-1.11.0.jar.meta", "size:5\n")
+        val sources = generate(f.input(FakeRemote(emptyMap()))).sources
+        assertEquals(
+            "$CENTRAL/org/junit/platform/junit-platform-console-standalone/1.11.0/junit-platform-console-standalone-1.11.0.jar",
+            sources.single { it.type == "file" }.url,
+        )
+        assertTrue(sources.any { it.destFilename == "943c0a421c-junit-platform-console-standalone-1.11.0.jar.meta" })
+    }
+
+    @Test
+    fun `a mapped URL that does not hash to the entry's prefix fails`() {
+        val f = Fixture()
+        f.file("download.cache/60e32db831-node-v1.tar.gz", "n")
+        val wrong = settings(downloadUrls = mapOf("node-v1.tar.gz" to "https://n/other/node-v1.tar.gz"))
+        val e = assertFailsWith<GenerationFailed> { generate(f.input(FakeRemote(emptyMap()), wrong)) }
+        assertTrue(e.problems.single().contains("hashes to"))
+    }
+
+    @Test
+    fun `a warm build that provisioned a JDK fails and names JAVA_HOME`() {
+        val f = Fixture()
+        f.file("download.cache/ab12cd34ef-jdks.json.xz", "feed")
+        val e = assertFailsWith<GenerationFailed> { generate(f.input(FakeRemote(emptyMap()))) }
+        assertTrue(e.problems.single().contains("JAVA_HOME"))
+    }
+
+    @Test
+    fun `generating off Linux fails`() {
+        val f = Fixture()
+        val e = assertFailsWith<GenerationFailed> { generate(f.input(FakeRemote(emptyMap()), hostOs = "Mac OS X")) }
+        assertTrue(e.problems.single().contains("generate on Linux"))
+    }
+
+    @Test
+    fun `the build snippet exports the SDK extension JDK and the two cache directories`() {
+        val snippet = generate(Fixture().input(FakeRemote(emptyMap()))).envSnippet
+        assertTrue("export JAVA_HOME=\"/usr/lib/sdk/openjdk25/jvm/openjdk-25\"" in snippet)
+        assertTrue("KOTLIN_SHARED_CACHE_DIR=\"\$PWD/cache/shared\"" in snippet)
     }
 
     @Test

@@ -17,7 +17,6 @@ import kotlin.streams.asSequence
 
 private const val CENTRAL = "https://repo1.maven.org/maven2"
 private const val CENTRAL_MIRROR = "https://repo.maven.apache.org/maven2"
-private const val JETBRAINS_JDK_FEED = "https://download.jetbrains.com/jdk/feed/v1/jdks.json.xz"
 private val SIDECAR_EXTENSIONS = setOf("sha1", "sha256", "sha512", "md5", "flag", "lastUpdated", "lock", "tmp")
 
 /** What a repository says about one URL; the only thing the generator asks the network. */
@@ -35,16 +34,15 @@ internal class GeneratorInput(
     val wrapperText: String,
     val settings: GeneratorSettings,
     val remote: Remote,
-    /** The decompressed `jdks.json` that maps a JDK archive's SHA-256 to its URL, or null when none is available. */
-    val jdkCatalog: String?,
+    /** The `os.name` of the machine generating; the caches hold that host's artifacts, so only Linux is accepted. */
+    val hostOs: String,
 )
 
 internal data class GeneratorSettings(
     val repositories: List<String>,
     val destPrefix: String,
     val excludeSuffixes: List<String>,
-    val includeSidecars: Boolean,
-    val includeMetadata: Boolean,
+    val javaHome: String,
     val probe: Boolean,
     val concurrency: Int,
     val downloadUrls: Map<String, String>,
@@ -61,17 +59,21 @@ internal fun generate(input: GeneratorInput): GeneratorResult {
     val warnings = mutableListOf<String>()
     val s = input.settings
     val sources = mutableListOf<Source>()
+    if (!input.hostOs.startsWith("Linux")) {
+        problems += "generating on '${input.hostOs}': the caches hold this host's artifacts, so generate on Linux"
+    }
     sources += bootstrapSources(input, problems)
     sources += mavenSources(input, problems, warnings)
     sources += downloadSources(input, problems)
-    if (s.includeMetadata) sources += metadataSources(input)
     if (problems.isNotEmpty()) throw GenerationFailed(problems)
-    return GeneratorResult(sources.sortedWith(compareBy({ it.dest }, { it.destFilename })), envSnippet(s.destPrefix), warnings)
+    return GeneratorResult(sources.sortedWith(compareBy({ it.dest }, { it.destFilename })), envSnippet(s.destPrefix, s.javaHome), warnings)
 }
 
-internal fun envSnippet(destPrefix: String): String = """
+internal fun envSnippet(destPrefix: String, javaHome: String): String = """
     # Build commands for the flatpak-builder module that stages flatpak-sources.json. The two directories are written to
-    # during the build, so they must live in the build directory, as the staged sources do.
+    # during the build, so they must live in the build directory, as the staged sources do. JAVA_HOME must name a JDK of
+    # the module's major version: otherwise the Toolchain fetches its JDK feed and a JDK from the network.
+    export JAVA_HOME="$javaHome"
     export KOTLIN_CLI_NO_WELCOME_BANNER=1
     export KOTLIN_CLI_BOOTSTRAP_CACHE_DIR="${'$'}PWD/$destPrefix/bootstrap"
     export KOTLIN_SHARED_CACHE_DIR="${'$'}PWD/$destPrefix/shared"
@@ -192,11 +194,10 @@ private fun mavenSources(input: GeneratorInput, problems: MutableList<String>, w
                     val dest = "${s.destPrefix}/shared/.m2.cache/${a.relPath.substringBeforeLast('/')}"
                     val mirrors = if (r.repo == CENTRAL) listOf("$CENTRAL_MIRROR/${a.relPath}") else emptyList()
                     out += fileSource(r.url, sha256(a.file), dest, a.file.name, mirrors)
-                    if (s.includeSidecars) {
-                        a.file.parent.listDirectoryEntries().filter {
-                            it.isRegularFile() && it.name.startsWith("${a.file.name}.") && it.extension in setOf("sha1", "sha256", "sha512", "md5")
-                        }.forEach { out += inlineSource(it.readText(), dest, it.name) }
-                    }
+                    // The Toolchain verifies against these local checksums; without them it re-downloads the artifact.
+                    a.file.parent.listDirectoryEntries().filter {
+                        it.isRegularFile() && it.name.startsWith("${a.file.name}.") && it.extension in setOf("sha1", "sha256", "sha512", "md5")
+                    }.forEach { out += inlineSource(it.readText(), dest, it.name) }
                 }
                 is Resolution.Failed -> problems += "${a.relPath}: ${r.reason}"
             }
@@ -237,47 +238,37 @@ private fun downloadSources(input: GeneratorInput, problems: MutableList<String>
     if (!dir.isDirectory()) return emptyList()
     val s = input.settings
     val dest = "${s.destPrefix}/shared/download.cache"
-    val catalog = jdkUrlsBySha(input.jdkCatalog)
     val out = mutableListOf<Source>()
     for (file in dir.listDirectoryEntries().filter { it.isRegularFile() && it.extension != "meta" }.sortedBy { it.name }) {
         // `<10 hex>-<file name>`; the prefix is the Toolchain's and is reproduced as is.
         val plain = file.name.substringAfter('-')
         if (s.skipDownloads.any { plain.startsWith(it) }) continue
+        if (plain == "jdks.json.xz") {
+            problems += "download.cache/${file.name}: the warm build provisioned a JDK; rerun it with JAVA_HOME set to a JDK of the module's major version"
+            continue
+        }
         val meta = dir.resolve(file.name + ".meta")
-        val sha = sha256(file)
-        val url = s.downloadUrls[plain] ?: catalog[sha] ?: builtInUrl(plain)
+        val url = s.downloadUrls[plain] ?: builtInUrl(plain)
         if (url == null) {
             problems += "download.cache/${file.name}: no URL known; add `$plain=<url>` to downloadUrls, or its name to skipDownloads"
             continue
         }
-        out += fileSource(url, sha, dest, file.name)
+        val expected = cachePrefix(url)
+        if (file.name.substringBefore('-') != expected) {
+            problems += "download.cache/${file.name}: $url hashes to $expected, so the Toolchain would not find it there; fix the URL"
+            continue
+        }
+        out += fileSource(url, sha256(file), dest, file.name)
         if (meta.exists()) out += inlineSource(meta.readText(), dest, meta.name)
     }
     return out
 }
 
-private fun builtInUrl(name: String): String? = when {
-    name == "jdks.json.xz" -> JETBRAINS_JDK_FEED
-    else -> Regex("^junit-platform-console-standalone-(.+)\\.jar$").find(name)?.groupValues?.get(1)?.let {
+/** The Toolchain names a download `<first 10 hex of sha256(url + "V1")>-<last URL segment>`. */
+internal fun cachePrefix(url: String): String =
+    MessageDigest.getInstance("SHA-256").digest("${url}V1".toByteArray()).joinToString("") { "%02x".format(it) }.take(10)
+
+private fun builtInUrl(name: String): String? =
+    Regex("^junit-platform-console-standalone-(.+)\\.jar$").find(name)?.groupValues?.get(1)?.let {
         "$CENTRAL/org/junit/platform/junit-platform-console-standalone/$it/$name"
     }
-}
-
-private fun jdkUrlsBySha(catalog: String?): Map<String, String> {
-    if (catalog == null) return emptyMap()
-    val pair = Regex("\"url\"\\s*:\\s*\"([^\"]+)\"[^{}]*?\"sha256\"\\s*:\\s*\"([0-9a-f]{64})\"")
-    return pair.findAll(catalog).associate { it.groupValues[2] to it.groupValues[1] }
-}
-
-private fun metadataSources(input: GeneratorInput): List<Source> {
-    val root = input.sharedDir.resolve("caches/maven-metadata")
-    if (!root.isDirectory()) return emptyList()
-    return Files.walk(root).use { stream ->
-        stream.asSequence().filter { it.isRegularFile() }.map { file ->
-            val rel = root.relativize(file)
-            val parent = rel.parent?.joinToString("/")
-            val dest = "${input.settings.destPrefix}/shared/caches/maven-metadata" + (parent?.let { "/$it" } ?: "")
-            inlineSource(file.readText(), dest, file.name)
-        }.toList()
-    }
-}

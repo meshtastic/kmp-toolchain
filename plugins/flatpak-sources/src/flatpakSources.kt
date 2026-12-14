@@ -37,15 +37,14 @@ fun flatpakSources(settings: Settings, projectRootDir: String) {
                 repositories = settings.repositories,
                 destPrefix = settings.destPrefix.trim('/'),
                 excludeSuffixes = settings.excludeSuffixes,
-                includeSidecars = settings.includeSidecars,
-                includeMetadata = settings.includeMetadata,
+                javaHome = settings.javaHome,
                 probe = settings.probe,
                 concurrency = settings.concurrency,
                 downloadUrls = settings.downloadUrls.associate { it.substringBefore('=') to it.substringAfter('=') },
                 skipDownloads = settings.skipDownloads,
             ),
             remote = HttpRemote(),
-            jdkCatalog = readJdkCatalog(shared),
+            hostOs = System.getProperty("os.name"),
         ),
     )
     val out = root.resolve(settings.outputFile)
@@ -55,17 +54,6 @@ fun flatpakSources(settings: Settings, projectRootDir: String) {
     snippet.writeText(result.envSnippet)
     result.warnings.forEach { println("warning: $it") }
     println("flatpak-sources: ${result.sources.size} sources written to $out and the build snippet to $snippet")
-}
-
-/** `jdks.json.xz` is the JDK feed the Toolchain downloaded; `xz` is the one tool the JVM lacks to read it. */
-private fun readJdkCatalog(shared: Path): String? {
-    val archive = shared.resolve("download.cache").takeIf { it.exists() }?.toFile()?.listFiles()
-        ?.firstOrNull { it.name.endsWith("-jdks.json.xz") } ?: return null
-    return runCatching {
-        val p = ProcessBuilder("xz", "-dc", archive.path).redirectErrorStream(false).start()
-        val text = p.inputStream.readBytes().toString(Charsets.UTF_8)
-        if (p.waitFor() == 0) text else null
-    }.getOrNull()
 }
 
 private class HttpRemote : Remote {

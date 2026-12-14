@@ -16,17 +16,14 @@ interface Settings {
     /** Output file, relative to the project root. The snippet is written next to it as `<name>.env.sh`. */
     val outputFile: String get() = "build/flatpak-sources.json"
 
-    /** Directory in the build sandbox that holds the two caches, relative to the module's source root. */
+    /** Directory that holds the two caches, relative to the flatpak-builder module's source directory. */
     val destPrefix: String get() = "toolchain-cache"
 
     /** Artifact file-name suffixes left out; the offline build never reads them. */
     val excludeSuffixes: List<String> get() = listOf("-sources.jar", "-javadoc.jar")
 
-    /** Whether the checksum sidecars the Toolchain wrote next to each artifact are reproduced. */
-    val includeSidecars: Boolean get() = true
-
-    /** Whether the Toolchain's `caches/maven-metadata` files are reproduced as inline sources. */
-    val includeMetadata: Boolean get() = true
+    /** The JDK the sandbox build runs with, exported as `JAVA_HOME`; the default is the Flatpak SDK extension for JDK 25. */
+    val javaHome: String get() = "/usr/lib/sdk/openjdk25/jvm/openjdk-25"
 
     /** When false every artifact maps to the first repository without asking it; use only for a dry look. */
     val probe: Boolean get() = true
@@ -34,7 +31,7 @@ interface Settings {
     /** Concurrent repository probes. */
     val concurrency: Int get() = 16
 
-    /** `<file name>=<url>` for a `download.cache` entry no built-in rule or JDK catalog entry maps. */
+    /** `<file name>=<url>` for a `download.cache` entry no built-in rule maps. */
     val downloadUrls: List<String> get() = emptyList()
 
     /** File-name prefixes of `download.cache` entries the offline build does not need (node, xcbeautify, ...). */

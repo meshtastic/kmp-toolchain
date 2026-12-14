@@ -176,9 +176,13 @@ dependencies and the standard library resolve. The module needs a JVM platform. 
 Flathub builds with no network, so a Toolchain app needs every download staged first. `./kotlin do flatpakSources` reads
 the two directories the Toolchain keeps its downloads in and writes the `sources` file `flatpak-builder` consumes, the
 Toolchain's counterpart to [gradle-flatpak-sources](https://github.com/meshtastic/gradle-flatpak-sources). Only what a
-build downloaded is in them, so generate from a warm build against two empty directories, on Linux:
+build downloaded is in them, so generate from a warm build against two empty directories, on Linux (the command fails
+anywhere else). `JAVA_HOME` must name a JDK of the module's major version, such as the one from the
+`org.freedesktop.Sdk.Extension.openjdk25` Flatpak SDK extension: the Toolchain only downloads its JDK feed and a JDK when
+`JAVA_HOME` doesn't match, and an offline build can't.
 
 ```shell
+export JAVA_HOME=/usr/lib/sdk/openjdk25/jvm/openjdk-25
 export KOTLIN_CLI_BOOTSTRAP_CACHE_DIR="$(mktemp -d)" KOTLIN_SHARED_CACHE_DIR="$(mktemp -d)"
 ./kotlin package -m <MODULE> -f executable-jar
 ./kotlin do flatpakSources -m <MODULE>
@@ -193,19 +197,22 @@ write a short file. It reproduces:
   so each is mapped to the first repository in `repositories` whose published `.sha1` matches the cached bytes. Files
   the Toolchain unpacks itself (aar contents) are skipped, a `SNAPSHOT` fails the run, and Central artifacts also get
   the `repo.maven.apache.org` mirror.
-- The checksum sidecars and `caches/maven-metadata` files, as `inline` sources.
-- `download.cache` entries (JDKs, the JDK feed, the JUnit console) with their `.meta` files. A JDK maps through the
-  cached feed by checksum, which needs the `xz` tool; anything else needs a `downloadUrls` entry or a `skipDownloads`
-  prefix.
+- The checksum sidecars next to each artifact, as `inline` sources: the Toolchain verifies against them and re-downloads
+  an artifact that has none.
+- `download.cache` entries (the JUnit console) with their `.meta` files. Anything else needs a `downloadUrls` entry or a
+  `skipDownloads` prefix, and each URL must hash to the entry's name prefix, `sha256(url + "V1")`, or the run fails. A
+  JDK or JDK feed in the cache fails the run: the warm build ran without a matching `JAVA_HOME`.
+
+The artifacts are the ones the generating host resolved. A project whose dependencies select a per-architecture runtime
+artifact needs one run on each architecture, with the two sources files merged.
 
 | Setting | Values | Default | Effect |
 | --- | --- | --- | --- |
 | `repositories` | Maven repository URLs | Central, Google, JetBrains Compose dev | The project's repositories in resolution order. |
 | `outputFile` | Project-relative path | `build/flatpak-sources.json` | Where the sources file goes; the snippet is written beside it as `<name>.env.sh`. |
-| `destPrefix` | Path | `toolchain-cache` | Where the two caches are staged, relative to the module's build directory. |
+| `destPrefix` | Path | `toolchain-cache` | Where the two caches are staged, relative to the flatpak-builder module's source directory. |
+| `javaHome` | Path | `/usr/lib/sdk/openjdk25/jvm/openjdk-25` | The `JAVA_HOME` the snippet exports in the sandbox. |
 | `excludeSuffixes` | File-name suffixes | `-sources.jar`, `-javadoc.jar` | Artifacts the offline build never reads. |
-| `includeSidecars` | `true`, `false` | `true` | Reproduce the `.sha1`/`.sha512` files next to artifacts. |
-| `includeMetadata` | `true`, `false` | `true` | Reproduce `caches/maven-metadata`. |
 | `probe` | `true`, `false` | `true` | `false` skips the repository checks and maps everything to the first repository. |
 | `concurrency` | Number | `16` | Parallel repository checks. |
 | `downloadUrls` | `<file name>=<url>` | None | URL for a `download.cache` entry nothing else maps. |
@@ -213,15 +220,20 @@ write a short file. It reproduces:
 
 `KOTLIN_CLI_BOOTSTRAP_CACHE_DIR` and `KOTLIN_SHARED_CACHE_DIR` must be set when the command runs.
 
-In the Flatpak manifest, list the sources file under a module and run the snippet's exports before the packaging
-command, which then finds everything in the staged directories:
+Copy `build/flatpak-sources.json` and `build/flatpak-sources.env.sh` next to the Flatpak manifest. In the manifest, add
+the JDK extension, list the sources file under a module, and source the snippet before the packaging command, which then
+finds everything in the staged directories:
 
 ```yaml
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.openjdk25
 modules:
   - name: app
     buildsystem: simple
     sources:
       - flatpak-sources.json
+      - type: file
+        path: flatpak-sources.env.sh
       - type: dir
         path: .
     build-commands:
