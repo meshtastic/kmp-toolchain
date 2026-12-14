@@ -244,7 +244,7 @@ private fun downloadSources(input: GeneratorInput, problems: MutableList<String>
         val plain = file.name.substringAfter('-')
         if (s.skipDownloads.any { plain.startsWith(it) }) continue
         if (plain == "jdks.json.xz") {
-            problems += "download.cache/${file.name}: the warm build provisioned a JDK; rerun it with JAVA_HOME set to a JDK of the module's major version"
+            problems += "download.cache/${file.name}: the warm build provisioned a JDK; rerun it with JAVA_HOME set to a JDK of the module's major version and no jdk.distributions on the module"
             continue
         }
         val meta = dir.resolve(file.name + ".meta")

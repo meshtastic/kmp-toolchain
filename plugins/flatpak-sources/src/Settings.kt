@@ -11,6 +11,7 @@ interface Settings {
             "https://repo1.maven.org/maven2",
             "https://dl.google.com/dl/android/maven2",
             "https://packages.jetbrains.team/maven/p/cmp/dev",
+            "https://packages.jetbrains.team/maven/p/amper/amper",
         )
 
     /** Output file, relative to the project root. The snippet is written next to it as `<name>.env.sh`. */
@@ -19,8 +20,8 @@ interface Settings {
     /** Directory that holds the two caches, relative to the flatpak-builder module's source directory. */
     val destPrefix: String get() = "toolchain-cache"
 
-    /** Artifact file-name suffixes left out; the offline build never reads them. */
-    val excludeSuffixes: List<String> get() = listOf("-sources.jar", "-javadoc.jar")
+    /** Artifact file-name suffixes left out; none by default, since the Toolchain reads kotlin-stdlib's `-sources.jar`. */
+    val excludeSuffixes: List<String> get() = emptyList()
 
     /** The JDK the sandbox build runs with, exported as `JAVA_HOME`; the default is the Flatpak SDK extension for JDK 25. */
     val javaHome: String get() = "/usr/lib/sdk/openjdk25/jvm/openjdk-25"

@@ -179,7 +179,8 @@ Toolchain's counterpart to [gradle-flatpak-sources](https://github.com/meshtasti
 build downloaded is in them, so generate from a warm build against two empty directories, on Linux (the command fails
 anywhere else). `JAVA_HOME` must name a JDK of the module's major version, such as the one from the
 `org.freedesktop.Sdk.Extension.openjdk25` Flatpak SDK extension: the Toolchain only downloads its JDK feed and a JDK when
-`JAVA_HOME` doesn't match, and an offline build can't.
+`JAVA_HOME` doesn't match, and an offline build can't. The module must not set `jdk.distributions`: that extension
+reports its vendor as `Flathub`, which the Toolchain doesn't recognize, so it would provision a JDK instead.
 
 ```shell
 export JAVA_HOME=/usr/lib/sdk/openjdk25/jvm/openjdk-25
@@ -208,11 +209,11 @@ artifact needs one run on each architecture, with the two sources files merged.
 
 | Setting | Values | Default | Effect |
 | --- | --- | --- | --- |
-| `repositories` | Maven repository URLs | Central, Google, JetBrains Compose dev | The project's repositories in resolution order. |
+| `repositories` | Maven repository URLs | Central, Google, JetBrains Compose dev, the Toolchain's own (plugin API) | The project's repositories in resolution order; add any other one the project resolves from, such as JitPack. |
 | `outputFile` | Project-relative path | `build/flatpak-sources.json` | Where the sources file goes; the snippet is written beside it as `<name>.env.sh`. |
 | `destPrefix` | Path | `toolchain-cache` | Where the two caches are staged, relative to the flatpak-builder module's source directory. |
 | `javaHome` | Path | `/usr/lib/sdk/openjdk25/jvm/openjdk-25` | The `JAVA_HOME` the snippet exports in the sandbox. |
-| `excludeSuffixes` | File-name suffixes | `-sources.jar`, `-javadoc.jar` | Artifacts the offline build never reads. |
+| `excludeSuffixes` | File-name suffixes | None | Artifacts left out; the Toolchain itself reads kotlin-stdlib's `-sources.jar`, so exclude only what the build is known not to read. |
 | `probe` | `true`, `false` | `true` | `false` skips the repository checks and maps everything to the first repository. |
 | `concurrency` | Number | `16` | Parallel repository checks. |
 | `downloadUrls` | `<file name>=<url>` | None | URL for a `download.cache` entry nothing else maps. |
