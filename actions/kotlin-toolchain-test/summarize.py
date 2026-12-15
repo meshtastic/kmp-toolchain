@@ -50,6 +50,7 @@ def main():
     show_all = os.environ.get("OUTPUT", "failures") == "all"
     held = {}  # a running test's output, by flowId: one test can run twice at once, as on two platforms
     failing = set()
+    passed_keys = set()  # finished tests that passed: what their coroutines print after the end is theirs too
     hidden = 0
     for raw in sys.stdin:
         line = raw.rstrip("\n")
@@ -72,6 +73,7 @@ def main():
                 failing.discard(key)
             else:
                 hidden += len(lines)
+                passed_keys.add(key)
             # A skipped test also finishes: count it once, as skipped.
             if name in skipped:
                 skipped.discard(name)
@@ -92,7 +94,9 @@ def main():
             held[key] = []
         elif kind in ("testStdOut", "testStdErr") and attrs.get("out"):
             out = attrs["out"].rstrip()
-            if show_all or key not in held or key in failing:
+            if not show_all and key in passed_keys:
+                hidden += 1
+            elif show_all or key not in held or key in failing:
                 print(out, flush=True)
             else:
                 held[key].append(out)
