@@ -14,11 +14,13 @@ stream() {
 ##teamcity[testStarted name='passes']
 ##teamcity[testStdOut name='passes' out='quiet line|n']
 ##teamcity[testFinished name='passes']
+##teamcity[testStdOut name='passes' out='late quiet line|n']
 ##teamcity[testStarted name='fails']
 ##teamcity[testStdErr name='fails' out='before failure|n']
 ##teamcity[testFailed name='fails' message='boom']
 ##teamcity[testStdErr name='fails' out='after failure|n']
 ##teamcity[testFinished name='fails']
+##teamcity[testStdErr name='fails' out='late failure line|n']
 ##teamcity[testStarted name='dies']
 ##teamcity[testStdOut name='dies' out='last words|n']
 ##teamcity[testSuiteFinished name='Suite']
@@ -38,13 +40,15 @@ expect() {
   fi
 }
 
-expect "a passing test's output is held" failures 'quiet line' 0
-expect "the held output is counted" failures 'Hid 1 output blocks' 1
+expect "a passing test's output is held" failures '^quiet line' 0
+expect "the held output is counted" failures 'Hid 2 output blocks' 1
+expect "a passed test's output after it finished is held" failures 'late quiet line' 0
+expect "a failed test's output after it finished prints" failures 'late failure line' 1
 expect "a failed test's earlier output prints" failures 'before failure' 1
 expect "a failed test's later output prints" failures 'after failure' 1
 expect "output outside a test prints" failures 'suite setup' 1
 expect "a test that never finished shows its output" failures 'last words' 1
-expect "all shows a passing test's output" all 'quiet line' 1
+expect "all shows a passing test's output" all '^quiet line' 1
 
 # The failed test's output follows its FAILED line, so the log reads in order.
 order="$(stream | GITHUB_STEP_SUMMARY='' OUTPUT=failures "$python" "$script" | grep -E '^(FAILED fails|before failure)' | tr '\n' '|')"
