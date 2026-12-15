@@ -73,14 +73,16 @@ internal fun envSnippet(destPrefix: String, javaHome: String): String = """
     # Build commands for the flatpak-builder module that stages flatpak-sources.json. The two directories are written to
     # during the build, so they must live in the build directory, as the staged sources do. JAVA_HOME must name a JDK of
     # the module's major version: otherwise the Toolchain fetches its JDK feed and a JDK from the network.
-    export JAVA_HOME="$javaHome"
+    export JAVA_HOME=${shellQuote(javaHome)}
     [ -x "${'$'}JAVA_HOME/bin/java" ] || { echo "JAVA_HOME=${'$'}JAVA_HOME has no bin/java: add the JDK SDK extension" >&2; exit 1; }
     export KOTLIN_CLI_NO_WELCOME_BANNER=1
-    export KOTLIN_CLI_BOOTSTRAP_CACHE_DIR="${'$'}PWD/$destPrefix/bootstrap"
-    export KOTLIN_SHARED_CACHE_DIR="${'$'}PWD/$destPrefix/shared"
+    export KOTLIN_CLI_BOOTSTRAP_CACHE_DIR="${'$'}PWD"/${shellQuote("$destPrefix/bootstrap")}
+    export KOTLIN_SHARED_CACHE_DIR="${'$'}PWD"/${shellQuote("$destPrefix/shared")}
     # Then run the packaging command the sources were generated from, for example:
     #   ./kotlin package -m desktopApp -f executable-jar
 """.trimIndent() + "\n"
+
+private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
 private fun sha256(path: Path): String = digest("SHA-256", path)
 
@@ -222,16 +224,18 @@ private fun resolve(a: Artifact, input: GeneratorInput): Resolution {
     val repos = s.repositories.map { it.trimEnd('/') }
     if (!s.probe) return Resolution.Found(repos.first(), "${repos.first()}/${a.relPath}", verified = false)
     val local by lazy { digest("SHA-1", a.file) }
+    // A repository with no .sha1 is a fallback only: a later one may publish a checksum that matches.
+    var unverified: Resolution.Found? = null
     for (repo in repos) {
         val url = "$repo/${a.relPath}"
         val remote = input.remote.sha1(url)
         if (remote != null) {
             if (remote.equals(local, ignoreCase = true)) return Resolution.Found(repo, url, verified = true)
-        } else if (input.remote.exists(url)) {
-            return Resolution.Found(repo, url, verified = false)
+        } else if (unverified == null && input.remote.exists(url)) {
+            unverified = Resolution.Found(repo, url, verified = false)
         }
     }
-    return Resolution.Failed("no repository in ${repos} serves these bytes")
+    return unverified ?: Resolution.Failed("no repository in ${repos} serves these bytes")
 }
 
 private fun downloadSources(input: GeneratorInput, problems: MutableList<String>): List<Source> {

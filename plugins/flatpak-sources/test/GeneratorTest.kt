@@ -182,9 +182,37 @@ class GeneratorTest {
     @Test
     fun `the build snippet exports the SDK extension JDK and the two cache directories`() {
         val snippet = generate(Fixture().input(FakeRemote(emptyMap()))).envSnippet
-        assertTrue("export JAVA_HOME=\"/usr/lib/sdk/openjdk25/jvm/openjdk-25\"" in snippet)
+        assertTrue("export JAVA_HOME='/usr/lib/sdk/openjdk25/jvm/openjdk-25'" in snippet)
         assertTrue("[ -x \"\$JAVA_HOME/bin/java\" ] ||" in snippet)
-        assertTrue("KOTLIN_SHARED_CACHE_DIR=\"\$PWD/cache/shared\"" in snippet)
+        assertTrue("KOTLIN_SHARED_CACHE_DIR=\"\$PWD\"/'cache/shared'" in snippet)
+    }
+
+    @Test
+    fun `the build snippet exports configured paths literally when sourced by sh`() {
+        val dir = Files.createTempDirectory("flatpak-snippet")
+        val jdk = dir.resolve("jdk\$HOME'x")
+        jdk.resolve("bin").createDirectories()
+        jdk.resolve("bin/java").also { it.writeText("#!/bin/sh\n") }.toFile().setExecutable(true)
+        val script = envSnippet("cache\$HOME'x", jdk.toString()) + "printf '%s\\n' \"\$JAVA_HOME\" \"\$KOTLIN_SHARED_CACHE_DIR\"\n"
+        val p = ProcessBuilder("sh", "-c", script).directory(dir.toFile()).redirectErrorStream(true).start()
+        val out = p.inputStream.bufferedReader().readText().lines()
+        assertEquals(0, p.waitFor(), out.joinToString("\n"))
+        assertEquals(jdk.toString(), out[0])
+        assertEquals("${dir.toRealPath()}/cache\$HOME'x/shared", out[1])
+    }
+
+    @Test
+    fun `a repository with no published sha1 loses to a later one whose sha1 matches`() {
+        val f = Fixture()
+        val sum = sha1("ours".toByteArray())
+        f.file(".m2.cache/org/x/lib/1.0/lib-1.0.jar", "ours")
+        // Central serves other bytes at these coordinates and publishes no checksum; Google's checksum matches.
+        val remote = object : Remote {
+            override fun sha1(url: String) = if (url.startsWith(GOOGLE)) sum else null
+            override fun exists(url: String) = true
+        }
+        val file = generate(f.input(remote)).sources.single { it.type == "file" }
+        assertEquals("$GOOGLE/org/x/lib/1.0/lib-1.0.jar", file.url)
     }
 
     @Test
