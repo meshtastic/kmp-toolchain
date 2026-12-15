@@ -17,6 +17,8 @@ plugins:
   dokka:
     enabled: true
     includes: [Module.md]
+    moduleName: Example API
+    sourceUrl: https://github.com/meshtastic/kmp-toolchain/blob/main/example/src
   kover:
     enabled: true
     excludes: [org.meshtastic.example.Unmeasured]

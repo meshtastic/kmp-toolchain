@@ -59,6 +59,8 @@ jobs:
           test -s build/dokka/example/index.html
           if grep 'is unresolved' "$RUNNER_TEMP/dokka.log"; then echo "::error::dokka read the sources without the module's classpath"; exit 1; fi
           grep -q 'The module the plugins check in CI' build/dokka/example/index.html || { echo "::error::dokka left out Module.md"; exit 1; }
+          grep -q '<title>Example API' build/dokka/example/index.html || { echo "::error::dokka ignored moduleName"; exit 1; }
+          grep -rq 'kmp-toolchain/blob/main/example/src/' build/dokka/example || { echo "::error::dokka wrote no source links"; exit 1; }
           if grep -q Unmeasured build/kover/example.xml; then echo "::error::the report kept a class Kover excludes"; exit 1; fi
           if [ -e build/dokka/example/stale.html ]; then echo "::error::dokka kept a page from an earlier run"; exit 1; fi
 
