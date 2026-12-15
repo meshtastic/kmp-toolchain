@@ -1,1 +1,0 @@
-- `kotlin-toolchain-test` also holds what a passing test prints after it finishes, as its coroutines wind down.
