@@ -310,8 +310,8 @@ own inputs. The `kmp-library` Renovate preset they extend lives in
 | `.github/workflows/toolchain-plugins-update.yml` | Opens a pull request when this repo tags a release. |
 | `.github/workflows/toolchain-update.yml` | Opens a pull request when `./kotlin update` moves the wrappers. |
 
-`kotlin-toolchain-setup` points the Toolchain at Google's Maven Central mirror (`maven-central-mirror`, empty to
-turn it off), because Maven Central answers hosted runners' shared egress with 429. The mirror syncs daily, so a
+`kotlin-toolchain-setup` points the Toolchain at Google's Maven Central mirror (`maven-central-mirror`; `central`
+turns it off), because Maven Central answers hosted runners' shared egress with 429. The mirror syncs daily, so a
 project lists Maven Central as a fallback for artifacts published since, in a template every module applies or in
 each `module.yaml`:
 

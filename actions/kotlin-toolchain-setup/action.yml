@@ -27,9 +27,9 @@ inputs:
   maven-central-mirror:
     description: >-
       The Maven Central mirror the Toolchain resolves from in place of Maven Central, which answers hosted runners'
-      shared egress with 429. The default is Google's mirror, which syncs daily, so list Maven Central as a
-      repository in the project for artifacts published since. Empty resolves from Maven Central.
-    default: https://maven-central.storage-download.googleapis.com/maven2
+      shared egress with 429. Empty means Google's mirror, which syncs daily, so list Maven Central as a repository
+      in the project for artifacts published since. central resolves from Maven Central, as a release job should.
+    default: ""
 
 outputs:
   cache-hit:
@@ -51,6 +51,7 @@ runs:
         SAVE: ${{ inputs.save }}
         MIRROR: ${{ inputs.maven-central-mirror }}
       run: |
+        MIRROR=${MIRROR:-https://maven-central.storage-download.googleapis.com/maven2}
         # The ./kotlin wrapper reads the bootstrap dir in Bash, where GNU tar takes C:/... for a remote host, so it
         # keeps Git Bash's /c/Users/... form. The Toolchain JVM reads the shared dir and needs a native path.
         home=$HOME
@@ -63,7 +64,7 @@ runs:
           # directory, it stops fetching the Android Gradle Plugin's classpath from Maven Central on every run.
           echo "GRADLE_USER_HOME=$home/kotlin-cache/gradle"
           # Replaces Maven Central for dependencies, the compiler and Kotlin/Native downloads and the Android Gradle.
-          if [ -n "$MIRROR" ]; then echo "KOTLIN_DEFAULT_MAVEN_CENTRAL_URL=$MIRROR"; fi
+          if [ "$MIRROR" != central ]; then echo "KOTLIN_DEFAULT_MAVEN_CENTRAL_URL=$MIRROR"; fi
         } >> "$GITHUB_ENV"
         case "$SAVE" in
           true | false) save=$SAVE ;;
@@ -80,7 +81,7 @@ runs:
         # Kotlin/Native and tool downloads are cached under their URL, so another mirror starts a fresh cache rather
         # than carrying the old copies forward through restore-keys.
         mirror=$(printf '%s' "$MIRROR" | $sha | cut -c1-8)
-        prefix="$RUNNER_OS-$RUNNER_ARCH-${SUFFIX:+$SUFFIX-}${MIRROR:+m$mirror-}"
+        prefix="$RUNNER_OS-$RUNNER_ARCH-${SUFFIX:+$SUFFIX-}m$mirror-"
         {
           echo "save=$save"
           echo "prefix=kotlin-$prefix"
