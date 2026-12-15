@@ -64,7 +64,9 @@ runs:
           # directory, it stops fetching the Android Gradle Plugin's classpath from Maven Central on every run.
           echo "GRADLE_USER_HOME=$home/kotlin-cache/gradle"
           # Replaces Maven Central for dependencies, the compiler and Kotlin/Native downloads and the Android Gradle.
-          if [ "$MIRROR" != central ]; then echo "KOTLIN_DEFAULT_MAVEN_CENTRAL_URL=$MIRROR"; fi
+          # Written for central too, so an earlier setup's mirror in this job doesn't carry over.
+          if [ "$MIRROR" = central ]; then url=https://repo1.maven.org/maven2; else url=$MIRROR; fi
+          echo "KOTLIN_DEFAULT_MAVEN_CENTRAL_URL=$url"
         } >> "$GITHUB_ENV"
         case "$SAVE" in
           true | false) save=$SAVE ;;
