@@ -3,3 +3,8 @@ product: jvm/amper-plugin
 pluginInfo:
   id: dokka
   settingsClass: org.meshtastic.toolchain.dokka.Settings
+
+# Maven Central directly, after the CI mirror, for artifacts newer than its daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
