@@ -11,6 +11,7 @@ and the Kotlin version in `example/module.yaml`.
 | [`abi`](#abi) | ABI dumps in the Kotlin Gradle plugin's layout, and a check against the committed ones |
 | [`detekt`](#detekt) | detekt over every source and test directory |
 | [`dokka`](#dokka) | HTML API docs for the common sources |
+| [`flatpak-sources`](#flatpak-sources) | A flatpak-builder sources file that rebuilds the Toolchain's caches with no network |
 | [`kover`](#kover) | JVM test coverage reports |
 | [`lint`](#lint) | ktlint, license headers, and test names Kotlin/Native accepts |
 | [`sqldelight`](#sqldelight) | SQLDelight code generation and migration checks |
@@ -25,7 +26,7 @@ Run these steps from the directory that holds your `project.yaml`.
 
    ```shell
    curl -fsSLO https://raw.githubusercontent.com/meshtastic/kmp-toolchain/<TAG>/scripts/sync-toolchain-plugins.sh
-   bash sync-toolchain-plugins.sh <TAG> abi detekt dokka kover lint sqldelight
+   bash sync-toolchain-plugins.sh <TAG> abi detekt dokka flatpak-sources kover lint sqldelight
    rm sync-toolchain-plugins.sh
    ```
 
@@ -169,6 +170,78 @@ plugins:
 The plugin builds the module's JVM jar and reads the sources against its JVM runtime classpath, so types from
 dependencies and the standard library resolve. The module needs a JVM platform. On a module without one, every
 `./kotlin` command fails with `Dependencies for JVM are not calculated`.
+
+### flatpak-sources
+
+Flathub builds with no network, so a Toolchain app needs every download staged first. `./kotlin do flatpakSources` reads
+the two directories the Toolchain keeps its downloads in and writes the `sources` file `flatpak-builder` consumes, the
+Toolchain's counterpart to [gradle-flatpak-sources](https://github.com/meshtastic/gradle-flatpak-sources). Only what a
+build downloaded is in them, so generate from a warm build against two empty directories, on Linux (the command fails
+anywhere else). `JAVA_HOME` must name a JDK of the module's major version, such as the one from the
+`org.freedesktop.Sdk.Extension.openjdk25` Flatpak SDK extension: the Toolchain only downloads its JDK feed and a JDK when
+`JAVA_HOME` doesn't match, and an offline build can't. The module must not set `jdk.distributions`: that extension
+reports its vendor as `Flathub`, which the Toolchain doesn't recognize, so it would provision a JDK instead.
+
+```shell
+export JAVA_HOME=/usr/lib/sdk/openjdk25/jvm/openjdk-25
+export KOTLIN_CLI_BOOTSTRAP_CACHE_DIR="$(mktemp -d)" KOTLIN_SHARED_CACHE_DIR="$(mktemp -d)"
+./kotlin package -m <MODULE> -f executable-jar
+./kotlin do flatpakSources -m <MODULE>
+```
+
+It writes `build/flatpak-sources.json` and `build/flatpak-sources.env.sh`, and fails, listing every problem, rather than
+write a short file. It reproduces:
+
+- The Kotlin CLI distribution and the CLI's JRE for `x86_64` and `aarch64`, as `archive` sources with the `.flag` the
+  wrapper checks. Their URLs and checksums come from the project's `kotlin` wrapper and the distribution's `launcher.sh`.
+- Every artifact in `.m2.cache` as a `file` source at its cache path. The cache doesn't record where a file came from,
+  so each is mapped to the first repository in `repositories` whose published `.sha1` matches the cached bytes. Files
+  the Toolchain unpacks itself (aar contents) are skipped, a `SNAPSHOT` fails the run, and Central artifacts also get
+  the `repo.maven.apache.org` mirror.
+- The checksum sidecars next to each artifact, as `inline` sources: the Toolchain verifies against them and re-downloads
+  an artifact that has none.
+- `download.cache` entries (the JUnit console) with their `.meta` files. Anything else needs a `downloadUrls` entry or a
+  `skipDownloads` prefix, and each URL must hash to the entry's name prefix, `sha256(url + "V1")`, or the run fails. A
+  JDK or JDK feed in the cache fails the run: the warm build ran without a matching `JAVA_HOME`.
+
+The artifacts are the ones the generating host resolved. A project whose dependencies select a per-architecture runtime
+artifact needs one run on each architecture, with the two sources files merged.
+
+| Setting | Values | Default | Effect |
+| --- | --- | --- | --- |
+| `repositories` | Maven repository URLs | Central, Google, JetBrains Compose dev, the Toolchain's own (plugin API) | The project's repositories in resolution order; add any other one the project resolves from, such as JitPack. |
+| `outputFile` | Project-relative path | `build/flatpak-sources.json` | Where the sources file goes; the snippet is written beside it as `<name>.env.sh`. |
+| `destPrefix` | Path | `toolchain-cache` | Where the two caches are staged, relative to the flatpak-builder module's source directory. |
+| `javaHome` | Path | `/usr/lib/sdk/openjdk25/jvm/openjdk-25` | The `JAVA_HOME` the snippet exports in the sandbox. |
+| `excludeSuffixes` | File-name suffixes | None | Artifacts left out; the Toolchain itself reads kotlin-stdlib's `-sources.jar`, so exclude only what the build is known not to read. |
+| `probe` | `true`, `false` | `true` | `false` skips the repository checks and maps everything to the first repository. |
+| `concurrency` | Number | `16` | Parallel repository checks. |
+| `downloadUrls` | `<file name>=<url>` | None | URL for a `download.cache` entry nothing else maps. |
+| `skipDownloads` | File-name prefixes | None | `download.cache` entries left out. |
+
+`KOTLIN_CLI_BOOTSTRAP_CACHE_DIR` and `KOTLIN_SHARED_CACHE_DIR` must be set when the command runs.
+
+Copy `build/flatpak-sources.json` and `build/flatpak-sources.env.sh` next to the Flatpak manifest. In the manifest, add
+the JDK extension, list the sources file under a module, and source the snippet before the packaging command, which then
+finds everything in the staged directories:
+
+```yaml
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.openjdk25
+modules:
+  - name: app
+    buildsystem: simple
+    sources:
+      - flatpak-sources.json
+      - type: file
+        path: flatpak-sources.env.sh
+      - type: dir
+        path: .
+    build-commands:
+      - . ./flatpak-sources.env.sh && ./kotlin package -m <MODULE> -f executable-jar
+```
+
+The Toolchain has no offline switch: the build is offline because the sandbox has no network and the caches are warm.
 
 ### kover
 

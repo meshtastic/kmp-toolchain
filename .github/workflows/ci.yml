@@ -37,6 +37,22 @@ jobs:
       - name: Checks (abi, lint, detekt, sqldelight)
         run: ./kotlin check abi lint detekt sqldelight -m example -m example-jvm
 
+      - name: flatpak-sources unit tests
+        run: ./kotlin test -p jvm -m flatpak-sources
+
+      - name: flatpak-sources against example-jvm
+        run: |
+          # Two empty caches hold only what this build downloads; a JDK 25 JAVA_HOME keeps the Toolchain from provisioning one.
+          export JAVA_HOME="${JAVA_HOME_25_X64:?the runner image has no JDK 25}"
+          KOTLIN_CLI_BOOTSTRAP_CACHE_DIR="$(mktemp -d)" KOTLIN_SHARED_CACHE_DIR="$(mktemp -d)"
+          export KOTLIN_CLI_BOOTSTRAP_CACHE_DIR KOTLIN_SHARED_CACHE_DIR
+          ./kotlin build -m example-jvm -p jvm
+          # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
+          ./kotlin do flatpakSources -m example-jvm
+          jq -e 'any(.[]; ."dest-filename" == "kotlin-stdlib-2.5.0.jar") and ([.[] | select(.type == "archive")] | length == 3)' \
+            build/flatpak-sources.json
+          grep -q '^export KOTLIN_SHARED_CACHE_DIR=' build/flatpak-sources.env.sh
+
       - name: Kover agent
         run: |
           # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands

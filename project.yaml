@@ -4,6 +4,7 @@ modules:
   - plugins/abi
   - plugins/detekt
   - plugins/dokka
+  - plugins/flatpak-sources
   - plugins/kover
   - plugins/lint
   - plugins/sqldelight
@@ -12,6 +13,7 @@ plugins:
   - ./plugins/abi
   - ./plugins/detekt
   - ./plugins/dokka
+  - ./plugins/flatpak-sources
   - ./plugins/kover
   - ./plugins/lint
   - ./plugins/sqldelight

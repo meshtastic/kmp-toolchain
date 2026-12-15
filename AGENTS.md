@@ -5,10 +5,12 @@ they pin by commit. Read the README first: it's the consumer contract.
 
 ## Layout
 
-- `plugins/<ID>/`: one plugin each (`abi`, `lint`, `kover`, `dokka`, `detekt`, `sqldelight`). `detekt` is adapted from
+- `plugins/<ID>/`: one plugin each (`abi`, `lint`, `kover`, `dokka`, `detekt`, `sqldelight`, `flatpak-sources`). `detekt` is adapted from
   JetBrains' Apache-2.0 plugin and keeps that license; the rest are GPL-3.0-or-later.
   `plugins/sqldelight/src/app/cash/sqldelight/core/` is SQLDelight's own code, copied unchanged: never edit it, and
   copy it again when the catalog's `sqldelight` version moves (`plugins/sqldelight/THIRD_PARTY.md`).
+  `flatpak-sources` has unit tests in `plugins/flatpak-sources/test/` over fixture cache trees built in a temp directory
+  (`./kotlin test -p jvm -m flatpak-sources`); a fixture committed under a plugin ships to every consumer.
 - `example/` (KMP: jvm, linuxX64, wasmJs) and `example-jvm/` (JVM only): the modules CI runs every plugin against.
   `example/api/` holds the committed dumps and `example/sqldelight/` the database the `sqldelight` plugin compiles.
 - `scripts/sync-toolchain-plugins.sh`: what consumers run to vendor plugins and check the lock.

@@ -7,6 +7,8 @@ plugins:
   lint:
     enabled: true
     licenseHeader: ../config/license-header.txt
+  flatpak-sources:
+    enabled: true
 
 settings:
   kotlin:
