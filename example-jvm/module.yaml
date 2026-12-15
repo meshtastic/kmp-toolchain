@@ -13,3 +13,8 @@ settings:
     version: 2.5.0
     explicitApi: strict
     allWarningsAsErrors: true
+
+# Maven Central directly, after the CI mirror, for artifacts newer than its daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2

@@ -24,6 +24,12 @@ inputs:
   key-suffix:
     description: Added to every cache key; change it to drop the existing caches.
     default: ""
+  maven-central-mirror:
+    description: >-
+      The Maven Central mirror the Toolchain resolves from in place of Maven Central, which answers hosted runners'
+      shared egress with 429. Empty means Google's mirror, which syncs daily, so list Maven Central as a repository
+      in the project for artifacts published since. central resolves from Maven Central, as a release job should.
+    default: ""
 
 outputs:
   cache-hit:
@@ -43,7 +49,9 @@ runs:
         DIR: ${{ inputs.working-directory }}
         SUFFIX: ${{ inputs.key-suffix }}
         SAVE: ${{ inputs.save }}
+        MIRROR: ${{ inputs.maven-central-mirror }}
       run: |
+        MIRROR=${MIRROR:-https://maven-central.storage-download.googleapis.com/maven2}
         # The ./kotlin wrapper reads the bootstrap dir in Bash, where GNU tar takes C:/... for a remote host, so it
         # keeps Git Bash's /c/Users/... form. The Toolchain JVM reads the shared dir and needs a native path.
         home=$HOME
@@ -55,6 +63,10 @@ runs:
           # The Gradle the Toolchain runs for Android builds resolves into GRADLE_USER_HOME; inside the cached
           # directory, it stops fetching the Android Gradle Plugin's classpath from Maven Central on every run.
           echo "GRADLE_USER_HOME=$home/kotlin-cache/gradle"
+          # Replaces Maven Central for dependencies, the compiler and Kotlin/Native downloads and the Android Gradle.
+          # Written for central too, so an earlier setup's mirror in this job doesn't carry over.
+          if [ "$MIRROR" = central ]; then url=https://repo1.maven.org/maven2; else url=$MIRROR; fi
+          echo "KOTLIN_DEFAULT_MAVEN_CENTRAL_URL=$url"
         } >> "$GITHUB_ENV"
         case "$SAVE" in
           true | false) save=$SAVE ;;
@@ -68,7 +80,10 @@ runs:
         hash=$( (echo "$layout"; git -C "$DIR" ls-files \
           | grep -E '(^|/)(kotlin|project\.yaml|module\.yaml|[^/]*\.module-template\.yaml|libs\.versions\.toml|plugin\.yaml)$' \
           | sort | tr '\n' '\0' | (cd "$DIR" && xargs -0 cat)) | $sha | cut -c1-16)
-        prefix="$RUNNER_OS-$RUNNER_ARCH-${SUFFIX:+$SUFFIX-}"
+        # Kotlin/Native and tool downloads are cached under their URL, so another mirror starts a fresh cache rather
+        # than carrying the old copies forward through restore-keys.
+        mirror=$(printf '%s' "$MIRROR" | $sha | cut -c1-8)
+        prefix="$RUNNER_OS-$RUNNER_ARCH-${SUFFIX:+$SUFFIX-}m$mirror-"
         {
           echo "save=$save"
           echo "prefix=kotlin-$prefix"
@@ -113,8 +128,9 @@ runs:
         key: ${{ steps.env.outputs.konan-key }}
         restore-keys: ${{ steps.env.outputs.konan-prefix }}
 
-    # Maven Central answers runners' shared egress with 429, which Gradle retries 3 times over 3s before failing.
-    # 6 tries with a 2s doubling backoff wait out a throttle for up to 62s. Written after the restore, so it wins.
+    # Maven Central, when no mirror is set, answers runners' shared egress with 429, which Gradle retries 3 times over
+    # 3s before failing. 6 tries with a 2s doubling backoff wait out a throttle for up to 62s. Written after the
+    # restore, so it wins.
     - name: Retry Maven Central throttling in the Toolchain's Gradle
       shell: bash
       run: |

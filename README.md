@@ -304,11 +304,25 @@ own inputs. The `kmp-library` Renovate preset they extend lives in
 | `actions/kotlin-toolchain-abi` | Compiles only the jars and klibs `./kotlin check abi` reads, then runs the check, so the macOS job needs no `./kotlin build`. |
 | `actions/kotlin-toolchain-publish` | Stages, checks, uploads, and publishes a release through the Central Portal API, or rehearses it against a local stand-in Portal. |
 | `actions/kotlin-toolchain-release` | Exports `RELEASE_CHECKS`, the release gates: green CI on the commit, no `-SNAPSHOT` dependency, wasm ids, and the Central bundle contents. |
-| `actions/kotlin-toolchain-setup` | Restores the Toolchain and Kotlin/Native caches. |
+| `actions/kotlin-toolchain-setup` | Restores the Toolchain and Kotlin/Native caches, and resolves from a Maven Central mirror. |
 | `actions/kotlin-toolchain-test` | Runs `./kotlin test`, annotates failures, and writes a job summary. |
 | `.github/workflows/prepare-release.yml` | Opens a release pull request that stamps the version suggested by `changelog.sh next` and cuts the changelog. |
 | `.github/workflows/toolchain-plugins-update.yml` | Opens a pull request when this repo tags a release. |
 | `.github/workflows/toolchain-update.yml` | Opens a pull request when `./kotlin update` moves the wrappers. |
+
+`kotlin-toolchain-setup` points the Toolchain at Google's Maven Central mirror (`maven-central-mirror`; `central`
+turns it off), because Maven Central answers hosted runners' shared egress with 429. The mirror syncs daily, so a
+project lists Maven Central as a fallback for artifacts published since, in a template every module applies or in
+each `module.yaml`:
+
+```yaml
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+```
+
+The fallback covers dependencies only. The Kotlin compiler and Kotlin/Native come from the mirror alone, so a job
+that builds with a Kotlin release newer than the mirror's last sync sets `maven-central-mirror: central`.
 
 `ci-scope` skips the jobs on a pull request that changes only files they never read, and on a push to the default
 branch when they already passed on that commit. `kotlin-toolchain-publish` uploads with `publishingMode: manual` and

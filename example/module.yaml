@@ -4,6 +4,11 @@ product:
   platforms: [jvm, linuxX64, wasmJs]
 
 # The generated database talks to a driver through the SQLDelight runtime.
+# Maven Central directly, after the CI mirror, for artifacts newer than its daily sync.
+repositories:
+  - id: central-direct
+    url: https://repo.maven.apache.org/maven2
+
 dependencies:
   - $libs.sqldelight.runtime
 
