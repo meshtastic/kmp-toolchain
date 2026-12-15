@@ -48,7 +48,7 @@ def main():
     exit_status = None
     failures = []
     show_all = os.environ.get("OUTPUT", "failures") == "all"
-    held = {}  # a running test's output, by test name
+    held = {}  # a running test's output, by flowId: one test can run twice at once, as on two platforms
     failing = set()
     hidden = 0
     for raw in sys.stdin:
@@ -63,12 +63,13 @@ def main():
         kind = match.group(1)
         attrs = {k: unescape(v) for k, v in ATTR.findall(match.group(2))}
         name = attrs.get("name", "?")
+        key = attrs.get("flowId", name)
         if kind == "testStarted":
-            held[name] = []
+            held[key] = []
         elif kind == "testFinished":
-            lines = held.pop(name, [])
-            if name in failing:
-                failing.discard(name)
+            lines = held.pop(key, [])
+            if key in failing:
+                failing.discard(key)
             else:
                 hidden += len(lines)
             # A skipped test also finishes: count it once, as skipped.
@@ -85,16 +86,16 @@ def main():
             failures.append((name, message, attrs.get("details", "").strip()))
             print(f"FAILED {name}: {message.splitlines()[0] if message else ''}", flush=True)
             print(f"::error title={prop('Test failed: ' + name)}::{command(message or name)}", flush=True)
-            failing.add(name)
-            for out in held.get(name, []):
+            failing.add(key)
+            for out in held.get(key, []):
                 print(out, flush=True)
-            held[name] = []
+            held[key] = []
         elif kind in ("testStdOut", "testStdErr") and attrs.get("out"):
             out = attrs["out"].rstrip()
-            if show_all or name not in held or name in failing:
+            if show_all or key not in held or key in failing:
                 print(out, flush=True)
             else:
-                held[name].append(out)
+                held[key].append(out)
 
     # A test that never finished, as when its JVM dies, shows what it printed.
     for out in (line for lines in held.values() for line in lines):

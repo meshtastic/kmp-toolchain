@@ -55,4 +55,23 @@ else
   echo "ok   a failed test's output follows its FAILED line"
 fi
 
+# Two runs of one test at once, as on two platforms, keep their own output: each flowId is one run.
+both="$(cat <<'EOF' | GITHUB_STEP_SUMMARY='' OUTPUT=failures "$python" "$script" | grep -E '^(FAILED|jvm line|android line)' | tr '\n' '|'
+##teamcity[testStarted name='twice' flowId='jvm']
+##teamcity[testStdOut name='twice' out='jvm line|n' flowId='jvm']
+##teamcity[testStarted name='twice' flowId='android']
+##teamcity[testStdOut name='twice' out='android line|n' flowId='android']
+##teamcity[testFailed name='twice' message='boom' flowId='jvm']
+##teamcity[testFinished name='twice' flowId='jvm']
+##teamcity[testFinished name='twice' flowId='android']
+##kotlin-test-exit 1
+EOF
+)"
+if [ "$both" != "FAILED twice: boom|jvm line|" ]; then
+  echo "FAIL overlapping runs of one test: $both"
+  failed=1
+else
+  echo "ok   overlapping runs of one test keep their own output"
+fi
+
 exit "$failed"
