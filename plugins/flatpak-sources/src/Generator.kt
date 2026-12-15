@@ -185,7 +185,7 @@ private fun mavenSources(input: GeneratorInput, problems: MutableList<String>, w
     val pool = Executors.newFixedThreadPool(s.concurrency.coerceAtLeast(1))
     try {
         val tasks = artifacts.map { a -> Callable { resolve(a, input) } }
-        val results = pool.invokeAll(tasks).map { it.get() }
+        val results: List<Resolution> = pool.invokeAll(tasks).map { it.get() }
         val out = mutableListOf<Source>()
         results.forEachIndexed { i, r ->
             val a = artifacts[i]
