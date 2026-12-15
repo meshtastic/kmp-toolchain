@@ -1,7 +1,8 @@
 name: Kotlin Toolchain test
 description: >-
-  Runs ./kotlin test in the Toolchain's teamcity format, prints a readable log, annotates each failed test and writes
-  a summary of every platform's results to the job summary. Fails when the tests fail.
+  Runs ./kotlin test in the Toolchain's teamcity format, prints a readable log with only failed tests' output,
+  annotates each failed test and writes a summary of every platform's results to the job summary. Fails when the
+  tests fail.
 
 inputs:
   args:
@@ -15,6 +16,11 @@ inputs:
   title:
     description: Heading for this run in the job summary.
     default: Tests
+  test-output:
+    description: >-
+      Which tests' stdout and stderr the log shows: failures (each failed test's, after its failure) or all. Output
+      outside a running test always shows.
+    default: failures
 
 runs:
   using: composite
@@ -25,6 +31,7 @@ runs:
       env:
         ARGS: ${{ inputs.args }}
         TITLE: ${{ inputs.title }}
+        OUTPUT: ${{ inputs.test-output }}
         SUMMARIZE: ${{ github.action_path }}/summarize.py
       run: |
         set +e
