@@ -6,6 +6,40 @@ All notable changes are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
+### Breaking
+
+- `detekt` runs detekt 2.0.0-alpha.8 instead of 1.23.8. Rule and config names changed: a config written for 1.x
+  needs updating, and a baseline is rewritten with `./kotlin do updateDetektBaseline`.
+
+### Added
+
+- `detekt` takes `composeRules: true`, which adds the Compose rules (io.nlopez.compose.rules).
+- `dokka` takes `moduleName`, the name the pages show and `# Module` matches, and `sourceUrl`, which links each
+  declaration to its line in the repository.
+- `kotlin-toolchain-publish` takes `extra-bundles`: signed Central bundles the Toolchain does not build, such as a
+  BOM, which it uploads and publishes with the modules, rehearses on a dry run, and uploads on a retry when repo1
+  does not serve them yet.
+- `lint` takes `ktfmt: kotlinlang | google | meta`, which formats with ktfmt before ktlint and checks the pair's output.
+
+### Changed
+
+- `kotlin-toolchain-setup` resolves from Google's Maven Central mirror, since Maven Central answers runners with
+  429; `maven-central-mirror` sets another one, or `central` turns it off. List Maven Central as a repository for
+  artifacts newer than the mirror's daily sync.
+- `kotlin-toolchain-publish` builds the Central bundles with one documented
+  `kotlin package --format=maven-central-bundle` instead of a `./kotlin task` per module; the bundle paths and
+  every input and output are unchanged.
+
+### Fixed
+
+- `detekt` with `includeTests: false` skips the `src/test*` source sets of a `layout: maven-like` module, as it skips `test` directories.
+- `kotlin-toolchain-setup` caches the Gradle the Toolchain runs for Android builds in `~/kotlin-cache/gradle` and
+  retries a Maven Central 429 for up to 62s, so a short rate limit no longer fails an Android build.
+- A release dry run's rehearsal sends the klibs.io notification of a module with `notifyKlibsIo` to the stand-in
+  Portal instead of klibs.io, so a rehearsal never lists a version that was not released.
+
 ## [0.2.1] - 2026-12-11
 
 ### Added
@@ -84,7 +118,8 @@ All notable changes are documented here. The format is based on
 - `detekt`: every source and test directory, opt-in formatting rules, `test@*` exemptions in the defaults.
 - `scripts/sync-toolchain-plugins.sh`: vendors plugins at a tag with a lock; `--check` and `--verify`.
 
-[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/meshtastic/toolchain-plugins/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/meshtastic/toolchain-plugins/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/meshtastic/toolchain-plugins/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/meshtastic/toolchain-plugins/compare/v0.1.1...v0.1.2

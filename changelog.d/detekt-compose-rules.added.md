@@ -1,1 +1,0 @@
-- `detekt` takes `composeRules: true`, which adds the Compose rules (io.nlopez.compose.rules).
