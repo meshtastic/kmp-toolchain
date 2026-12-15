@@ -154,12 +154,16 @@ that directory, so pages of removed declarations don't linger.
 | Setting | Values | Default | Effect |
 | --- | --- | --- | --- |
 | `includes` | Module-relative Markdown files | None | Their `# Module` and `# Package` sections go on the module and package pages. |
+| `moduleName` | Any name | The module's name | The name the pages show, and the one `# Module <name>` must match. It also names the pages' top directory. |
+| `sourceUrl` | The web URL of the module's `src` directory | None | Each declaration links to its line there. |
 
 ```yaml
 plugins:
   dokka:
     enabled: true
     includes: [Module.md]
+    moduleName: Example API
+    sourceUrl: https://github.com/meshtastic/kmp-toolchain/blob/main/example/src
 ```
 
 The plugin builds the module's JVM jar and reads the sources against its JVM runtime classpath, so types from
