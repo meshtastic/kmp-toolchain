@@ -6,6 +6,13 @@ All notable changes are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-15
+
+### Changed
+
+- `kotlin-toolchain-test` holds each test's stdout and stderr and prints it only when the test fails, after its
+  `FAILED` line, as Gradle's test logging did; `test-output: all` prints every test's output as before.
+
 ## [0.3.0] - 2026-12-15
 
 ### Breaking
@@ -118,7 +125,8 @@ All notable changes are documented here. The format is based on
 - `detekt`: every source and test directory, opt-in formatting rules, `test@*` exemptions in the defaults.
 - `scripts/sync-toolchain-plugins.sh`: vendors plugins at a tag with a lock; `--check` and `--verify`.
 
-[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/meshtastic/toolchain-plugins/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/meshtastic/toolchain-plugins/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/meshtastic/toolchain-plugins/compare/v0.1.2...v0.2.0
