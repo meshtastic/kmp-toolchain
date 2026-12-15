@@ -321,8 +321,10 @@ repositories:
     url: https://repo.maven.apache.org/maven2
 ```
 
-The fallback covers dependencies only. The Kotlin compiler and Kotlin/Native come from the mirror alone, so a job
-that builds with a Kotlin release newer than the mirror's last sync sets `maven-central-mirror: central`.
+The fallback covers dependencies only. A plugin's tools, such as detekt's or dokka's, resolve through the
+repositories of the module that enables the plugin, so that module lists the fallback too. The Kotlin compiler and
+Kotlin/Native come from the mirror alone, so a job that builds with a Kotlin release newer than the mirror's last sync
+sets `maven-central-mirror: central`.
 
 `ci-scope` skips the jobs on a pull request that changes only files they never read, and on a push to the default
 branch when they already passed on that commit. `kotlin-toolchain-publish` uploads with `publishingMode: manual` and
