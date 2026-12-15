@@ -1,1 +1,0 @@
-- `lint` takes `ktfmt: kotlinlang | google | meta`, which formats with ktfmt before ktlint and checks the pair's output.
