@@ -228,11 +228,12 @@ jobs:
       - name: shellcheck
         run: shellcheck actions/*/*.sh scripts/*.sh
 
-      - name: changelog.sh, scope.sh and release-checks.sh cases
+      - name: changelog.sh, scope.sh, release-checks.sh and summarize.py cases
         run: |
           actions/changelog/test.sh
           actions/ci-scope/test.sh
           actions/kotlin-toolchain-release/test.sh
+          actions/kotlin-toolchain-test/test.sh
 
   # Vendors this commit into a scratch project the way a consumer does, then proves --check catches drift.
   sync:

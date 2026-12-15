@@ -44,4 +44,5 @@ shellcheck actions/*/*.sh scripts/*.sh
 actions/changelog/test.sh
 actions/ci-scope/test.sh
 actions/kotlin-toolchain-release/test.sh
+actions/kotlin-toolchain-test/test.sh
 ```

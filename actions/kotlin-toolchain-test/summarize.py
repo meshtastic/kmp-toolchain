@@ -1,5 +1,6 @@
 """Reads ./kotlin test --format=teamcity output on stdin: echoes the plain lines, prints one line per failed test,
-annotates each failure and appends a results table to $GITHUB_STEP_SUMMARY."""
+annotates each failure and appends a results table to $GITHUB_STEP_SUMMARY. A test's own output is held until it
+finishes and printed only if it failed, unless $OUTPUT is "all"; output outside a running test always prints."""
 
 import html
 import os
@@ -46,6 +47,10 @@ def main():
     skipped = set()
     exit_status = None
     failures = []
+    show_all = os.environ.get("OUTPUT", "failures") == "all"
+    held = {}  # a running test's output, by test name
+    failing = set()
+    hidden = 0
     for raw in sys.stdin:
         line = raw.rstrip("\n")
         if line.startswith("##kotlin-test-exit "):
@@ -58,7 +63,14 @@ def main():
         kind = match.group(1)
         attrs = {k: unescape(v) for k, v in ATTR.findall(match.group(2))}
         name = attrs.get("name", "?")
-        if kind == "testFinished":
+        if kind == "testStarted":
+            held[name] = []
+        elif kind == "testFinished":
+            lines = held.pop(name, [])
+            if name in failing:
+                failing.discard(name)
+            else:
+                hidden += len(lines)
             # A skipped test also finishes: count it once, as skipped.
             if name in skipped:
                 skipped.discard(name)
@@ -73,8 +85,22 @@ def main():
             failures.append((name, message, attrs.get("details", "").strip()))
             print(f"FAILED {name}: {message.splitlines()[0] if message else ''}", flush=True)
             print(f"::error title={prop('Test failed: ' + name)}::{command(message or name)}", flush=True)
+            failing.add(name)
+            for out in held.get(name, []):
+                print(out, flush=True)
+            held[name] = []
         elif kind in ("testStdOut", "testStdErr") and attrs.get("out"):
-            print(attrs["out"].rstrip(), flush=True)
+            out = attrs["out"].rstrip()
+            if show_all or name not in held or name in failing:
+                print(out, flush=True)
+            else:
+                held[name].append(out)
+
+    # A test that never finished, as when its JVM dies, shows what it printed.
+    for out in (line for lines in held.values() for line in lines):
+        print(out, flush=True)
+    if hidden:
+        print(f"Hid {hidden} output blocks from passing tests; test-output: all shows them.", flush=True)
 
     passed = finished - failed
     if finished + ignored == 0:

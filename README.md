@@ -305,7 +305,7 @@ own inputs. The `kmp-library` Renovate preset they extend lives in
 | `actions/kotlin-toolchain-publish` | Stages, checks, uploads, and publishes a release through the Central Portal API, or rehearses it against a local stand-in Portal. |
 | `actions/kotlin-toolchain-release` | Exports `RELEASE_CHECKS`, the release gates: green CI on the commit, no `-SNAPSHOT` dependency, wasm ids, and the Central bundle contents. |
 | `actions/kotlin-toolchain-setup` | Restores the Toolchain and Kotlin/Native caches, and resolves from a Maven Central mirror. |
-| `actions/kotlin-toolchain-test` | Runs `./kotlin test`, annotates failures, and writes a job summary. |
+| `actions/kotlin-toolchain-test` | Runs `./kotlin test`, annotates failures, and writes a job summary. The log shows a test's own output only when it fails (`test-output: all` shows every test's). |
 | `.github/workflows/prepare-release.yml` | Opens a release pull request that stamps the version suggested by `changelog.sh next` and cuts the changelog. |
 | `.github/workflows/toolchain-plugins-update.yml` | Opens a pull request when this repo tags a release. |
 | `.github/workflows/toolchain-update.yml` | Opens a pull request when `./kotlin update` moves the wrappers. |
