@@ -302,8 +302,8 @@ ktfmt reads `max_line_length` and indents from `.editorconfig`, like ktlint. ktl
 the import order or a call chained after a lambda, so with `ktfmt` set the pair runs on copies of the sources until each
 file stops changing or repeats, as Spotless does. A file that flips between states settles on the shortest. The check
 reports each file whose settled text differs, and `lintFormat` writes it. The copies sit under the task's build
-directory, so a module's own `.editorconfig`, or a section anchored to a module path, does not reach them: keep ktfmt's
-settings in the root file.
+directory with every `.editorconfig` above their originals, so a module's own file and sections anchored to a module
+path reach them.
 
 The test-name check skips `test@jvm`, `test@android`, and web test directories. It also skips a module whose `product`
 in `module.yaml` declares no native platform.

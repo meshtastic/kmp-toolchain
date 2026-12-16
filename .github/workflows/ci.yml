@@ -207,6 +207,27 @@ jobs:
           ./kotlin check lint -m example-jvm
           git checkout -- example-jvm && git clean -fdq example-jvm
 
+      # The copies ktfmt and ktlint settle on read the sources' .editorconfig settings: a module's own file, and a root
+      # section anchored to the module path.
+      - name: lint's ktfmt copies read every .editorconfig above the sources
+        run: |
+          set -u
+          d=example-jvm/src/org/meshtastic/example/jvm
+          for where in module anchored; do
+            sed -i '/^  lint:$/{n;s|$|\n    ktfmt: kotlinlang|}' example-jvm/module.yaml
+            { sed -n '1,/^package/p' $d/Shout.kt; printf '\ninternal class Counter {\n    var count: Int = 0\n}\n'; } > $d/Counter.kt
+            if [ "$where" = module ]; then
+              printf '[*.kt]\nindent_size = 2\n' > example-jvm/.editorconfig
+            else
+              printf '\n[example-jvm/**.kt]\nindent_size = 2\n' >> .editorconfig
+            fi
+            # shellcheck disable=SC1010 # `do` is the Toolchain's command, not a loop keyword
+            ./kotlin do lintFormat -m example-jvm
+            grep -qx '  var count: Int = 0' $d/Counter.kt || { echo "::error::lintFormat ignored the $where indent"; exit 1; }
+            ./kotlin check lint -m example-jvm
+            git checkout -- .editorconfig example-jvm && git clean -fdq example-jvm
+          done
+
       # A merged dump names a group of targets by an alias (`// Alias: linux => [linuxArm64, linuxX64]`); the check
       # compares the targets behind it. A second Linux target gives the example such a group.
       - name: abi additionsAllowed reads target aliases
