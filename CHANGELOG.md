@@ -6,6 +6,14 @@ All notable changes are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-16
+
+### Added
+
+- `flatpak-sources` is a new plugin: `./kotlin do flatpakSources` turns the Toolchain's CLI and Maven caches into a
+  flatpak-builder sources file, so a Toolchain app builds on Flathub with no network. The build uses the JDK from a
+  Flatpak SDK extension through `JAVA_HOME`, so no JDK is downloaded.
+
 ## [0.3.2] - 2026-12-15
 
 ### Fixed
@@ -131,7 +139,8 @@ All notable changes are documented here. The format is based on
 - `detekt`: every source and test directory, opt-in formatting rules, `test@*` exemptions in the defaults.
 - `scripts/sync-toolchain-plugins.sh`: vendors plugins at a tag with a lock; `--check` and `--verify`.
 
-[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/meshtastic/toolchain-plugins/compare/v0.2.1...v0.3.0
