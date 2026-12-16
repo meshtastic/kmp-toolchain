@@ -6,6 +6,13 @@ All notable changes are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-16
+
+### Fixed
+
+- `lint` with `ktfmt` set formats its copies with the same `.editorconfig` settings as the sources, so a
+  module's own `.editorconfig`, or a section anchored to a module path, no longer reports formatted files.
+
 ## [0.3.3] - 2026-12-16
 
 ### Added
@@ -139,7 +146,8 @@ All notable changes are documented here. The format is based on
 - `detekt`: every source and test directory, opt-in formatting rules, `test@*` exemptions in the defaults.
 - `scripts/sync-toolchain-plugins.sh`: vendors plugins at a tag with a lock; `--check` and `--verify`.
 
-[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.0...v0.3.1
