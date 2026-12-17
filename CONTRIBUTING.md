@@ -17,7 +17,7 @@ Run the checks locally:
 
 ```shell
 ./kotlin build
-./kotlin check abi lint detekt sqldelight -m example -m example-jvm
+./kotlin check abi lint detekt sqldelight aboutlibraries -m example -m example-jvm
 ./kotlin do koverAgent -m example
 ./kotlin test -m example -p jvm --jvm-args="$(cat build/kover/example.jvm-args)"
 ./kotlin do koverReport -m example

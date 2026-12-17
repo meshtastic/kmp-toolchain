@@ -9,6 +9,7 @@ and the Kotlin version in `example/module.yaml`.
 | Plugin | What it adds |
 | --- | --- |
 | [`abi`](#abi) | ABI dumps in the Kotlin Gradle plugin's layout, and a check against the committed ones |
+| [`aboutlibraries`](#aboutlibraries) | The `aboutlibraries.json` an AboutLibraries screen reads, and a check against the committed one |
 | [`detekt`](#detekt) | detekt over every source and test directory |
 | [`dokka`](#dokka) | HTML API docs for the common sources |
 | [`flatpak-sources`](#flatpak-sources) | A flatpak-builder sources file that rebuilds the Toolchain's caches with no network |
@@ -26,7 +27,7 @@ Run these steps from the directory that holds your `project.yaml`.
 
    ```shell
    curl -fsSLO https://raw.githubusercontent.com/meshtastic/kmp-toolchain/<TAG>/scripts/sync-toolchain-plugins.sh
-   bash sync-toolchain-plugins.sh <TAG> abi detekt dokka flatpak-sources kover lint sqldelight
+   bash sync-toolchain-plugins.sh <TAG> abi aboutlibraries detekt dokka flatpak-sources kover lint sqldelight
    rm sync-toolchain-plugins.sh
    ```
 
@@ -113,6 +114,33 @@ target's output until `./kotlin clean`.
 
 The plugin reads `abi-tools` and `abi-tools-api` (`org.jetbrains.kotlin`) from your `gradle/libs.versions.toml`, at
 your Kotlin version.
+
+### aboutlibraries
+
+[AboutLibraries](https://github.com/mikepenz/AboutLibraries) generates its library list with a Gradle plugin, so a
+Toolchain app commits the `aboutlibraries.json` its screen loads. `./kotlin do aboutLibraries -m <MODULE>` writes it:
+the task runs `./kotlin show dependencies` for the module's `platform` at runtime scope, reads each library's POM and
+its parents from the Toolchain's Maven cache, fetching a library's own POM the cache lacks from `repositories`, and maps a platform
+artifact such as `-android` or `-jvm` to its multiplatform root. The output matches what AboutLibraries 15.3.0's Gradle
+plugin wrote in offline mode. `./kotlin check aboutlibraries -m <MODULE>` fails when the committed file differs, so run
+the command after a dependency change and commit the result.
+
+```shell
+./kotlin build -m <MODULE>
+./kotlin do aboutLibraries -m <MODULE>
+```
+
+Build first, so the cache holds the POMs. A library whose POMs name no license fails the run; give it a definition in
+`configDir`, in AboutLibraries' format: `libraries/*.json` (an `::regex` suffix on `uniqueId` matches many) and
+`licenses/*.json`, the latter also for a license whose text the run warns it lacks. The cache is
+`KOTLIN_SHARED_CACHE_DIR`, or the Toolchain's default on macOS and Linux; on Windows set the variable.
+
+| Setting | Values | Default | Effect |
+| --- | --- | --- | --- |
+| `configDir` | Project-relative path | None | Library and license definitions merged into the output; the run fails when it names no directory. |
+| `outputFile` | Module-relative path | `resources/aboutlibraries.json` | Where the list goes. |
+| `platform` | A `-p` platform name | `jvm` | Whose runtime dependencies are listed, such as `android` or `wasmJs`. |
+| `repositories` | Maven repository URLs | Central, Google | Where a POM missing from the cache is fetched, in order, after `KOTLIN_DEFAULT_MAVEN_CENTRAL_URL` when set. |
 
 ### detekt
 
@@ -467,6 +495,8 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md). Releases follow [`RELEASING.md`](RELEA
 
 ## License
 
-GPL-3.0-or-later, with two exceptions under Apache-2.0. `plugins/detekt` is adapted from JetBrains' Apache-2.0 plugin
+GPL-3.0-or-later, with three exceptions under Apache-2.0. `plugins/detekt` is adapted from JetBrains' Apache-2.0 plugin
 and keeps that license. `plugins/sqldelight` follows two tasks of SQLDelight's Gradle plugin and carries its compiler
-environment unchanged under that license, as `plugins/sqldelight/THIRD_PARTY.md` describes.
+environment unchanged under that license, as `plugins/sqldelight/THIRD_PARTY.md` describes. `plugins/aboutlibraries`
+carries four files adapted from AboutLibraries' Gradle plugin under that license, as
+`plugins/aboutlibraries/THIRD_PARTY.md` describes.

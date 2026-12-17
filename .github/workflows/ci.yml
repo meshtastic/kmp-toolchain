@@ -40,6 +40,20 @@ jobs:
       - name: flatpak-sources unit tests
         run: ./kotlin test -p jvm -m flatpak-sources
 
+      - name: aboutlibraries unit tests
+        run: ./kotlin test -p jvm -m aboutlibraries
+
+      - name: aboutlibraries against example-jvm
+        run: |
+          ./kotlin check aboutlibraries -m example-jvm
+          cp example-jvm/resources/aboutlibraries.json "$RUNNER_TEMP/aboutlibraries.json"
+          jq -c '.libraries |= map(select(.uniqueId != "org.jetbrains.kotlin:kotlin-stdlib"))' \
+            "$RUNNER_TEMP/aboutlibraries.json" > example-jvm/resources/aboutlibraries.json
+          if ./kotlin check aboutlibraries -m example-jvm; then echo "::error::a list missing kotlin-stdlib passed"; exit 1; fi
+          # shellcheck disable=SC1010 # `do` is the Toolchain's command for plugin commands
+          ./kotlin do aboutLibraries -m example-jvm
+          cmp example-jvm/resources/aboutlibraries.json "$RUNNER_TEMP/aboutlibraries.json"
+
       - name: flatpak-sources against example-jvm
         run: |
           # Two empty caches hold only what this build downloads; a JDK 25 JAVA_HOME keeps the Toolchain from provisioning one.
