@@ -1,0 +1,30 @@
+name: Prune Toolchain caches
+description: >-
+  Keeps the newest entry of each Toolchain cache (kotlin-toolchain-setup's and kotlin-toolchain-build-cache-save's)
+  on one ref and deletes the rest, plus a newest entry no run has read for stale-days. Each save supersedes an older
+  entry (a new build-file hash, a new day) that holds its share of the repository's cache quota until evicted, and
+  eviction takes the least recently used, not the oldest. Needs a token with actions write; run it in a job that checks
+  out and runs no repository code, after the jobs that save.
+
+inputs:
+  ref:
+    description: The ref whose caches are pruned.
+    default: refs/heads/${{ github.event.repository.default_branch }}
+  stale-days:
+    description: Days since its last read after which even the newest entry of a cache goes.
+    default: "2"
+  token:
+    description: A token with actions write on this repository.
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Delete superseded caches
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REF: ${{ inputs.ref }}
+        DAYS: ${{ inputs.stale-days }}
+        PRUNE: ${{ github.action_path }}/prune.sh
+      run: bash "$PRUNE" delete "$GITHUB_REPOSITORY" "$REF" "$DAYS"

@@ -1,0 +1,68 @@
+name: Kotlin Toolchain build cache restore
+description: >-
+  Restores the Toolchain's build/ from the newest cache of this job and gives build inputs content-derived mtimes, so
+  the Toolchain sees unchanged inputs as unchanged and skips their tasks. Run after kotlin-toolchain-setup and before
+  any step rewrites a tracked file; pass its key and cache-hit to kotlin-toolchain-build-cache-save at the end of the
+  job.
+
+# build/ holds absolute paths and OS-specific tools (KTC-5494), so it is reused only on the same OS and runner image at
+# the runner's fixed checkout path. The key carries the day, so a default-branch push saves once a day, and the
+# ./kotlin wrapper, so a Toolchain update starts a fresh chain. A restored build/ only pays off when the dependency
+# cache kotlin-toolchain-setup restores also hits: a dependency downloaded again gets a new mtime and recompiles every
+# module that reads it.
+inputs:
+  suffix:
+    description: >-
+      Names this job's cache. Jobs that build different tasks each keep their own; defaults to the job id.
+    default: ""
+  working-directory:
+    description: Directory holding the ./kotlin wrapper, relative to the workspace.
+    default: .
+
+outputs:
+  key:
+    description: The key kotlin-toolchain-build-cache-save saves under.
+    value: ${{ steps.key.outputs.key }}
+  cache-hit:
+    description: Whether the exact key was restored, in which case there is nothing to save.
+    value: ${{ steps.restore.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Key the build directory
+      id: key
+      shell: bash
+      env:
+        DIR: ${{ inputs.working-directory }}
+        SUFFIX: ${{ inputs.suffix }}
+      run: |
+        if [ -z "${KOTLIN_SHARED_CACHE_DIR:-}" ]; then
+          echo "::error::run kotlin-toolchain-setup before kotlin-toolchain-build-cache-restore"
+          exit 1
+        fi
+        suffix=${SUFFIX:-$GITHUB_JOB}
+        wrapper=$(git hash-object "$DIR/kotlin" | cut -c1-12)
+        prefix="ktc-build-$RUNNER_OS-$RUNNER_ARCH-${ImageOS:-unknown}-$suffix-$wrapper-"
+        {
+          echo "prefix=$prefix"
+          echo "key=$prefix$(date -u +%F)"
+        } >> "$GITHUB_OUTPUT"
+
+    # The path is part of the cache version, so it is spelled exactly as kotlin-toolchain-build-cache-save spells it.
+    - name: Restore the build directory
+      id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.working-directory == '.' && 'build' || format('{0}/build', inputs.working-directory) }}
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.prefix }}
+
+    - name: Give build inputs content-derived mtimes
+      shell: bash
+      env:
+        STAMP: ${{ github.action_path }}/stable-mtimes.py
+      run: |
+        python=python3
+        command -v python3 >/dev/null || python=python
+        "$python" "$STAMP" "$KOTLIN_SHARED_CACHE_DIR"

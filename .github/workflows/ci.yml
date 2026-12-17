@@ -265,12 +265,30 @@ jobs:
       - name: shellcheck
         run: shellcheck actions/*/*.sh scripts/*.sh
 
-      - name: changelog.sh, scope.sh, release-checks.sh and summarize.py cases
+      - name: changelog.sh, scope.sh, release-checks.sh, summarize.py, stable-mtimes.py and prune.sh cases
         run: |
           actions/changelog/test.sh
           actions/ci-scope/test.sh
           actions/kotlin-toolchain-release/test.sh
           actions/kotlin-toolchain-test/test.sh
+          actions/kotlin-toolchain-build-cache-restore/test.sh
+          actions/prune-caches/test.sh
+
+  # stable-mtimes.py against a real build: a stamped checkout recompiles nothing, an unstamped one and an edit do.
+  build-cache:
+    name: Build cache against example-jvm
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Kotlin Toolchain setup
+        uses: ./actions/kotlin-toolchain-setup
+        with:
+          konan: false
+
+      - name: Stamped, unstamped and edited rebuilds
+        run: actions/kotlin-toolchain-build-cache-restore/example-case.sh
 
   # Vendors this commit into a scratch project the way a consumer does, then proves --check catches drift.
   sync:
