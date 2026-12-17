@@ -5,8 +5,8 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Tool jars a plugin resolves, listed as group:artifact:version under a classpath parameter.",
-      "managerFilePatterns": ["/(^|/)plugins/[^/]+/plugin\\.yaml$/"],
+      "description": "Tool jars a plugin resolves, listed as group:artifact:version under a classpath parameter, and a plugin's own dependencies in its module.yaml.",
+      "managerFilePatterns": ["/(^|/)plugins/[^/]+/(plugin|module)\\.yaml$/"],
       "matchStrings": ["-\\s+(?<depName>[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+):(?<currentValue>[0-9][A-Za-z0-9_.+-]*)"],
       "datasourceTemplate": "maven"
     }

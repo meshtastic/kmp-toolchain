@@ -2,6 +2,7 @@ modules:
   - example
   - example-jvm
   - plugins/abi
+  - plugins/aboutlibraries
   - plugins/detekt
   - plugins/dokka
   - plugins/flatpak-sources
@@ -11,6 +12,7 @@ modules:
 
 plugins:
   - ./plugins/abi
+  - ./plugins/aboutlibraries
   - ./plugins/detekt
   - ./plugins/dokka
   - ./plugins/flatpak-sources

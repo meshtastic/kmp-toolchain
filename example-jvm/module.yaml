@@ -2,6 +2,8 @@
 product: jvm/lib
 
 plugins:
+  aboutlibraries:
+    enabled: true
   detekt:
     enabled: true
   lint:

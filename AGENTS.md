@@ -5,8 +5,12 @@ they pin by commit. Read the README first: it's the consumer contract.
 
 ## Layout
 
-- `plugins/<ID>/`: one plugin each (`abi`, `lint`, `kover`, `dokka`, `detekt`, `sqldelight`, `flatpak-sources`). `detekt` is adapted from
-  JetBrains' Apache-2.0 plugin and keeps that license; the rest are GPL-3.0-or-later.
+- `plugins/<ID>/`: one plugin each (`abi`, `aboutlibraries`, `lint`, `kover`, `dokka`, `detekt`, `sqldelight`,
+  `flatpak-sources`). `detekt` is adapted from JetBrains' Apache-2.0 plugin and keeps that license; the rest are
+  GPL-3.0-or-later, except the AboutLibraries-derived files `plugins/aboutlibraries/THIRD_PARTY.md` lists.
+  `aboutlibraries` runs `./kotlin show dependencies` from inside its task, since the plugin API resolves no dependencies
+  for a module's own platforms; its unit tests build fixture caches in a temp directory
+  (`./kotlin test -p jvm -m aboutlibraries`).
   `plugins/sqldelight/src/app/cash/sqldelight/core/` is SQLDelight's own code, copied unchanged: never edit it, and
   copy it again when the catalog's `sqldelight` version moves (`plugins/sqldelight/THIRD_PARTY.md`).
   `flatpak-sources` has unit tests in `plugins/flatpak-sources/test/` over fixture cache trees built in a temp directory
@@ -40,8 +44,9 @@ they pin by commit. Read the README first: it's the consumer contract.
 
 ```shell
 ./kotlin build
-./kotlin check abi lint detekt sqldelight -m example -m example-jvm
+./kotlin check abi lint detekt sqldelight aboutlibraries -m example -m example-jvm
 ./kotlin do updateAbi -m example      # after a deliberate change to the example's API
+./kotlin do aboutLibraries -m example-jvm   # after a Kotlin bump: its committed list pins kotlin-stdlib
 shellcheck actions/*/*.sh scripts/*.sh
 actions/changelog/test.sh
 actions/ci-scope/test.sh
