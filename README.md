@@ -377,11 +377,29 @@ own inputs. The `kmp-library` Renovate preset they extend lives in
 | `actions/kotlin-toolchain-abi` | Compiles only the jars and klibs `./kotlin check abi` reads, then runs the check, so the macOS job needs no `./kotlin build`. |
 | `actions/kotlin-toolchain-publish` | Stages, checks, uploads, and publishes a release through the Central Portal API, or rehearses it against a local stand-in Portal. |
 | `actions/kotlin-toolchain-release` | Exports `RELEASE_CHECKS`, the release gates: green CI on the commit, no `-SNAPSHOT` dependency, wasm ids, and the Central bundle contents. |
+| `actions/kotlin-toolchain-build-cache-restore` | Restores `build/` from the newest cache of the job and gives build inputs content-derived mtimes, so unchanged modules don't recompile. |
+| `actions/kotlin-toolchain-build-cache-save` | Saves `build/` once a day from the default branch, under the key the restore computed. Never in a job that writes a secret under `build/`. |
 | `actions/kotlin-toolchain-setup` | Restores the Toolchain and Kotlin/Native caches, and resolves from a Maven Central mirror. |
+| `actions/prune-caches` | Deletes the Toolchain caches a newer save superseded, and any left unread for two days, so they don't crowd the repository's cache quota. |
 | `actions/kotlin-toolchain-test` | Runs `./kotlin test`, annotates failures, and writes a job summary. The log shows a test's own output only when it fails (`test-output: all` shows every test's). |
 | `.github/workflows/prepare-release.yml` | Opens a release pull request that stamps the version suggested by `changelog.sh next` and cuts the changelog. |
 | `.github/workflows/toolchain-plugins-update.yml` | Opens a pull request when this repo tags a release. |
 | `.github/workflows/toolchain-update.yml` | Opens a pull request when `./kotlin update` moves the wrappers. |
+
+The build cache wraps a job's build steps. `build/` is reusable only on the same OS, runner image and checkout path,
+which a hosted runner's checkout always is, and only pays off when the dependency cache also hits, so run
+`prune-caches` after the jobs that save, in a job that checks out nothing, with `actions: write`:
+
+```yaml
+- uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@<sha>
+- id: build-cache
+  uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-restore@<sha>
+- run: ./kotlin build
+- uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-save@<sha>
+  with:
+    key: ${{ steps.build-cache.outputs.key }}
+    cache-hit: ${{ steps.build-cache.outputs.cache-hit }}
+```
 
 `kotlin-toolchain-setup` points the Toolchain at Google's Maven Central mirror (`maven-central-mirror`; `central`
 turns it off), because Maven Central answers hosted runners' shared egress with 429. The mirror syncs daily, so a

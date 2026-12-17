@@ -1,0 +1,67 @@
+name: Kotlin Toolchain build cache save
+description: >-
+  Saves the Toolchain's build/ under the key kotlin-toolchain-build-cache-restore computed, without its logs and any
+  paths named in drop. Never use it in a job that writes a credential or a secret value under build/, such as a
+  release or snapshot publish: any later run on the default branch or a pull request, a fork's included, can restore
+  what it saves.
+
+inputs:
+  key:
+    description: kotlin-toolchain-build-cache-restore's key output.
+    required: true
+  cache-hit:
+    description: kotlin-toolchain-build-cache-restore's cache-hit output; an exact hit has nothing new to save.
+    default: "false"
+  save:
+    description: >-
+      Whether to save: auto saves on push, schedule and workflow_dispatch, as kotlin-toolchain-setup does, so a pull
+      request or merge queue run restores the default branch's cache but never writes its own.
+    default: auto
+  working-directory:
+    description: Directory holding the ./kotlin wrapper, relative to the workspace.
+    default: .
+  drop:
+    description: >-
+      Paths under the working directory to delete before saving, one per line, such as outputs that a later run must
+      rebuild or that hold injected values. Globs expand.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Decide whether to save
+      id: decide
+      shell: bash
+      env:
+        SAVE: ${{ inputs.save }}
+        HIT: ${{ inputs.cache-hit }}
+      run: |
+        case "$SAVE" in
+          true | false) save=$SAVE ;;
+          auto) case "$GITHUB_EVENT_NAME" in push | schedule | workflow_dispatch) save=true ;; *) save=false ;; esac ;;
+          *) echo "::error::save must be auto, true or false, not '$SAVE'"; exit 1 ;;
+        esac
+        if [ "$HIT" = true ]; then save=false; fi
+        echo "save=$save" >> "$GITHUB_OUTPUT"
+
+    - name: Drop the logs and the named paths
+      if: steps.decide.outputs.save == 'true'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        DROP: ${{ inputs.drop }}
+      run: |
+        rm -rf build/logs build/temp
+        while IFS= read -r pattern; do
+          [ -n "$pattern" ] || continue
+          # Unquoted on purpose, so a glob expands.
+          # shellcheck disable=SC2086
+          rm -rf -- $pattern
+        done <<< "$DROP"
+
+    - name: Save the build directory
+      if: steps.decide.outputs.save == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.working-directory == '.' && 'build' || format('{0}/build', inputs.working-directory) }}
+        key: ${{ inputs.key }}
