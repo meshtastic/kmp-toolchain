@@ -282,6 +282,29 @@ class AboutLibrariesTest {
     }
 
     @Test
+    fun `a declared dependency that resolution upgrades is listed once at its resolved version`() {
+        val tree = listOf("├─── app:main:com.example:lib:1.0", "│    ╰─── com.example:lib:1.0 -> 2.0").joinToString("\n")
+        assertEquals(setOf(Coordinates("com.example", "lib", "2.0")), parseDependencyTree(tree))
+    }
+
+    @Test
+    fun `only Compose Desktop's per-host runtime is mapped to one host`() {
+        val tree =
+            listOf(
+                "├─── org.jetbrains.compose.desktop:desktop-jvm-linux-x64:1.13.0",
+                "├─── com.acme:desktop-jvm-linux-x64:1.0",
+            )
+                .joinToString("\n")
+        assertEquals(
+            setOf(
+                Coordinates("org.jetbrains.compose.desktop", "desktop-jvm-macos-arm64", "1.13.0"),
+                Coordinates("com.acme", "desktop-jvm-linux-x64", "1.0"),
+            ),
+            parseDependencyTree(tree),
+        )
+    }
+
+    @Test
     fun `a build warning source location in the output is not a dependency`() {
         val tree =
             listOf(

@@ -8,6 +8,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.file.Path
+import java.time.Duration
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.io.path.exists
 import kotlin.io.path.inputStream
@@ -161,13 +162,15 @@ class PomRepository(private val root: Path, private val remotes: List<String> = 
     private fun fetchPom(c: Coordinates): String? = remotes.firstNotNullOfOrNull { base ->
         val path = c.group.replace('.', '/') + "/${c.artifact}/${c.version}/${c.artifact}-${c.version}.pom"
         runCatching {
-            val request = HttpRequest.newBuilder(URI.create("${base.trimEnd('/')}/$path")).GET().build()
+            val request = HttpRequest.newBuilder(URI.create("${base.trimEnd('/')}/$path")).timeout(REQUEST_TIMEOUT).GET().build()
             http.send(request, HttpResponse.BodyHandlers.ofString()).takeIf { it.statusCode() == HTTP_OK }?.body()
         }
             .getOrNull()
     }
 
-    private val http: HttpClient by lazy { HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build() }
+    private val http: HttpClient by lazy {
+        HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(REQUEST_TIMEOUT).build()
+    }
 
     /** Maven's effective model for the fields AboutLibraries reads, or null when [c] has no POM here. */
     fun effectivePom(c: Coordinates): EffectivePom? {
@@ -265,6 +268,9 @@ private val placeholder = Regex("""\$\{([^}]+)}""")
 
 private const val MAX_INTERPOLATION_PASSES = 5
 private const val HTTP_OK = 200
+
+/** A repository that accepts the connection but never answers must not hold the run: the next one gets asked. */
+private val REQUEST_TIMEOUT: Duration = Duration.ofSeconds(30)
 
 fun interpolate(value: String, props: Map<String, String>): String {
     var current = value
