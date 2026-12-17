@@ -6,6 +6,16 @@ All notable changes are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-17
+
+### Added
+
+- `aboutlibraries` is a new plugin: `./kotlin do aboutLibraries` writes a module's `aboutlibraries.json` from its
+  runtime dependencies and their POMs, and `./kotlin check aboutlibraries` fails when the committed file differs.
+- `actions/kotlin-toolchain-build-cache-restore` and `-save` cache a job's `build/` from the default branch once a
+  day and give build inputs content-derived mtimes, so a pull request recompiles only what it changed.
+  `actions/prune-caches` deletes the Toolchain caches a newer save superseded.
+
 ## [0.3.4] - 2026-12-16
 
 ### Fixed
@@ -146,7 +156,8 @@ All notable changes are documented here. The format is based on
 - `detekt`: every source and test directory, opt-in formatting rules, `test@*` exemptions in the defaults.
 - `scripts/sync-toolchain-plugins.sh`: vendors plugins at a tag with a lock; `--check` and `--verify`.
 
-[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.1...v0.3.2
