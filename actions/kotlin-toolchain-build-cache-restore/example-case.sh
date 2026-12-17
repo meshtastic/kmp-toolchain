@@ -12,7 +12,7 @@ failed=0
 # A checkout writes every tracked file anew, so each gets the current time.
 checkout() { git ls-files -z | xargs -0 touch; }
 build() { ./kotlin build -m example-jvm -p jvm >/dev/null; }
-compiled_since() { find build/tasks -path '*_example-jvm_*' -name '*.class' -newer "$1" | wc -l | tr -d ' '; }
+compiled_since() { find build -path '*/org/meshtastic/example/jvm/*' -name '*.class' -newer "$1" | wc -l | tr -d ' '; }
 
 # expect <name> <got> <zero|nonzero>
 expect() {
@@ -26,8 +26,8 @@ expect() {
 
 "$python" "$stamp" "$KOTLIN_SHARED_CACHE_DIR"
 build
-[ -n "$(find build/tasks -path '*_example-jvm_*' -name '*.class' | head -n 1)" ] || {
-  echo "FAIL no example-jvm classes under build/tasks"
+[ -n "$(find build -path '*/org/meshtastic/example/jvm/*' -name '*.class' | head -n 1)" ] || {
+  echo "FAIL no example-jvm classes under build"
   exit 1
 }
 
