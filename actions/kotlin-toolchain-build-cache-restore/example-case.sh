@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Proves stable-mtimes.py against a real build of example-jvm: after a checkout resets every mtime, a stamped tree
-# recompiles nothing, an unstamped one recompiles, and a source edit recompiles. Run from the repository root with
+# skips the compile, an unstamped one runs it, and a source edit runs it. Run from the repository root with
 # KOTLIN_SHARED_CACHE_DIR set, as kotlin-toolchain-setup leaves it; it edits and restores a tracked source file.
 set -euo pipefail
 stamp="$(cd "$(dirname "$0")" && pwd)/stable-mtimes.py"
@@ -11,51 +11,46 @@ failed=0
 
 # A checkout writes every tracked file anew, so each gets the current time.
 checkout() { git ls-files -z | xargs -0 touch; }
-build() { ./kotlin build -m example-jvm -p jvm >/dev/null; }
-compiled_since() { find build -path '*/org/meshtastic/example/jvm/*' -name '*.class' -newer "$1" | wc -l | tr -d ' '; }
+stamped() { "$python" "$stamp" "$KOTLIN_SHARED_CACHE_DIR" >/dev/null; }
+# The build's debug log says, for each task, "[inc] building '<task>'" or "'<task>' is up-to-date".
+build() {
+  ./kotlin build -m example-jvm -p jvm >/dev/null
+  local newest="" dir
+  for dir in build/logs/*/; do
+    if [ -z "$newest" ] || [ "$dir" -nt "$newest" ]; then newest=$dir; fi
+  done
+  log="${newest}debug.log"
+}
+compile_ran() { grep -c "\[inc\] building ':example-jvm:compileJvm'" "$log" || true; }
 
-# expect <name> <got> <zero|nonzero>
+# expect <name> <ran|skipped>
 expect() {
-  local name="$1" got="$2" want="$3" ok=0
-  case "$want" in
-    zero) [ "$got" = 0 ] && ok=1 ;;
-    nonzero) [ "$got" != 0 ] && ok=1 ;;
-  esac
-  if [ "$ok" = 1 ]; then echo "ok   $name ($got classes written)"; else echo "FAIL $name: $got classes written"; failed=1; fi
+  local name="$1" want="$2" got=skipped
+  [ "$(compile_ran)" != 0 ] && got=ran
+  if [ "$got" = "$want" ]; then echo "ok   $name"; else echo "FAIL $name: the compile $got"; failed=1; fi
 }
 
-"$python" "$stamp" "$KOTLIN_SHARED_CACHE_DIR"
+stamped
 build
-[ -n "$(find build -path '*/org/meshtastic/example/jvm/*' -name '*.class' | head -n 1)" ] || {
-  echo "FAIL no example-jvm classes under build"
-  exit 1
-}
+grep -q "':example-jvm:compileJvm'" "$log" || { echo "FAIL $log never mentions :example-jvm:compileJvm"; exit 1; }
 
-marker=$(mktemp)
-sleep 1
 checkout
-"$python" "$stamp" "$KOTLIN_SHARED_CACHE_DIR"
+stamped
 build
-expect "a stamped checkout recompiles nothing" "$(compiled_since "$marker")" zero
+expect "a stamped checkout skips the compile" skipped
 
-touch "$marker"
-sleep 1
 checkout
 build
-expect "an unstamped checkout recompiles" "$(compiled_since "$marker")" nonzero
+expect "an unstamped checkout runs the compile" ran
 
 cp "$source" "$source.bak"
 trap 'mv "$source.bak" "$source"; git add "$source"' EXIT
+stamped
+build
 printf '\n// edited\n' >> "$source"
 git add "$source"
-"$python" "$stamp" "$KOTLIN_SHARED_CACHE_DIR"
+stamped
 build
-touch "$marker"
-sleep 1
-printf '\n// edited again\n' >> "$source"
-git add "$source"
-"$python" "$stamp" "$KOTLIN_SHARED_CACHE_DIR"
-build
-expect "an edited source recompiles" "$(compiled_since "$marker")" nonzero
+expect "an edited source runs the compile" ran
 
 exit "$failed"
