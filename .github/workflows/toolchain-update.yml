@@ -75,7 +75,8 @@ jobs:
           before=$(sed -n 's/^kotlin_cli_version=//p' kotlin)
           ./kotlin update < /dev/null
           after=$(sed -n 's/^kotlin_cli_version=//p' kotlin)
-          if git diff --quiet -- kotlin kotlin.bat; then
+          # A repo can hold an edited wrapper comment, which `update` rewrites at the same version.
+          if [ "$before" = "$after" ]; then
             echo "::notice::the Kotlin Toolchain is current at $before"
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
