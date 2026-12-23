@@ -242,7 +242,8 @@ jobs:
           ls build/ktrs/ktrs-*/ktrs || { echo "::error::ktrs never ran"; exit 1; }
           # A finding ktlint cannot fix fails through ktrs too.
           printf '\ninternal val bad_name: String = "%s"\n' "$(printf 'x%.0s' {1..130})" >> $d/LoudMax.kt
-          if ./kotlin check lint -m example-jvm; then echo "::error::a line over the limit passed lint through ktrs"; exit 1; fi
+          if out=$(./kotlin check lint -m example-jvm 2>&1); then echo "::error::a line over the limit passed lint through ktrs"; exit 1; fi
+          grep -qF "(standard:max-line-length)" <<<"$out" || { echo "$out"; echo "::error::lint through ktrs failed for another reason"; exit 1; }
           git checkout -- example-jvm && git clean -fdq example-jvm
 
       # The copies ktfmt and ktlint settle on read the sources' .editorconfig settings: a module's own file, and a root
