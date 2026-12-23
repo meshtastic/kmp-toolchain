@@ -334,7 +334,7 @@ reports each file whose settled text differs, and `lintFormat` writes it. The co
 directory with every `.editorconfig` above their originals, so a module's own file and sections anchored to a module
 path reach them.
 
-ktrs formats as the pinned ktfmt does and applies ktlint 1.8's rules, so the setting changes how long lint takes, not
+ktrs formats as the pinned ktfmt does and applies the pinned ktlint's rules, so the setting changes how long lint takes, not
 what it reports. Its binary comes from the `io.github.hexay:ktrs` jar and is unpacked into `build/ktrs`. It covers Linux,
 macOS, and Windows on x86-64 and ARM.
 
