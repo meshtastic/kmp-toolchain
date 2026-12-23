@@ -221,6 +221,31 @@ jobs:
           ./kotlin check lint -m example-jvm
           git checkout -- example-jvm && git clean -fdq example-jvm
 
+      # ktrs has to refuse and write what the JVM tools do: each engine's lintFormat passes the other's check.
+      # The last KDoc fits the .editorconfig's 120 columns and not ktfmt's own 100, and ktlint leaves KDoc alone.
+      - name: lint through ktrs agrees with the JVM tools
+        run: |
+          set -u
+          d=example-jvm/src/org/meshtastic/example/jvm
+          engine() { sed -i '/^    ktrs: true$/d' example-jvm/module.yaml; if [ "$1" = ktrs ]; then sed -i 's|^    ktfmt: kotlinlang$|&\n    ktrs: true|' example-jvm/module.yaml; fi; }
+          sed -i '/^  lint:$/{n;s|$|\n    ktfmt: kotlinlang|}' example-jvm/module.yaml
+          for pair in "ktrs jvm" "jvm ktrs"; do
+            read -r writer checker <<<"$pair"
+            { sed -n '1,/^package/p' $d/Shout.kt; printf '\nimport java.util.Locale\nimport kotlin.math.abs as absolute\nimport kotlin.math.max\n\n/**\n * Louder   max.\n */\ninternal fun loudMax(a: Int, b: Int): String = max(absolute(a), b).toString().uppercase(Locale.ROOT)\n\ninternal fun String.toThreadState(): Thread.State =\n    runCatching { Thread.State.valueOf(removePrefix(THREAD_STATE_PREFIX)) }.getOrDefault(Thread.State.NEW)\n\nprivate const val THREAD_STATE_PREFIX = "state:"\n\n/** Repeats the text it is given, in full, as many times as the caller asks for and never fewer than one time. */\ninternal fun again(text: String, times: Int): String = text.repeat(max(times, 1))\n'; } > $d/LoudMax.kt
+            engine "$writer"
+            if ./kotlin check lint -m example-jvm; then echo "::error::unformatted code passed lint through $writer"; exit 1; fi
+            # shellcheck disable=SC1010 # `do` is the Toolchain's command, not a loop keyword
+            ./kotlin do lintFormat -m example-jvm
+            engine "$checker"
+            ./kotlin check lint -m example-jvm
+          done
+          ls build/ktrs/ktrs-*/ktrs || { echo "::error::ktrs never ran"; exit 1; }
+          # A finding ktlint cannot fix fails through ktrs too.
+          printf '\ninternal val bad_name: String = "%s"\n' "$(printf 'x%.0s' {1..130})" >> $d/LoudMax.kt
+          if out=$(./kotlin check lint -m example-jvm 2>&1); then echo "::error::a line over the limit passed lint through ktrs"; exit 1; fi
+          grep -qF "(standard:max-line-length)" <<<"$out" || { echo "$out"; echo "::error::lint through ktrs failed for another reason"; exit 1; }
+          git checkout -- example-jvm && git clean -fdq example-jvm
+
       # The copies ktfmt and ktlint settle on read the sources' .editorconfig settings: a module's own file, and a root
       # section anchored to the module path.
       - name: lint's ktfmt copies read every .editorconfig above the sources
