@@ -100,7 +100,7 @@ private fun runKtfmt(classpath: Classpath, styleFlag: String, files: List<Path>,
     argFile.writeText((listOf(styleFlag, "--enable-editorconfig", "--quiet") + files.map { it.toString() }).joinToString("") { "$it\n" })
     val command = listOf(
         ProcessHandle.current().info().command().orElse("java"), "-cp", classpath.resolvedFiles.joinToString(File.pathSeparator),
-        "com.facebook.ktfmt.cli.Main", "@$argFile",
+        "org.jetbrains.kotlinx.ktfmt.cli.Main", "@$argFile",
     )
     val process = ProcessBuilder(command).redirectErrorStream(true).start()
     val output = process.inputStream.bufferedReader().readText()
