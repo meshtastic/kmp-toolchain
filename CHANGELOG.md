@@ -6,6 +6,27 @@ All notable changes are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-23
+
+### Added
+
+- `lint` takes `ktrs: true`, which runs ktlint and ktfmt through [ktrs](https://github.com/Hexay/ktrs)'s native binary
+  instead of on the JVM. It is off by default and changes neither the findings nor the formatting.
+
+### Changed
+
+- `lint` with `ktfmt` set runs ktfmt 0.65.1 instead of 0.64, which breaks some chained calls onto new lines and adds a
+  trailing comma after a single argument on its own line. Run `./kotlin do lintFormat` after syncing.
+- `lint` runs ktlint 2.0.0 instead of 1.8.0. It adds findings, mostly for `class-signature`, `function-signature` and
+  `when-entry-bracing`. Run `./kotlin do lintFormat` after syncing.
+
+### Fixed
+
+- `aboutlibraries` reads a dependency with a classifier (`group:artifact:version:natives-linux`) at its version.
+  It took the classifier for the version and failed with "no POM".
+- `toolchain-update.yml` opens a pull request only when the Kotlin Toolchain version changes. An edited comment in a
+  wrapper opened one every night at the version already in use.
+
 ## [0.3.5] - 2026-12-17
 
 ### Added
@@ -156,7 +177,8 @@ All notable changes are documented here. The format is based on
 - `detekt`: every source and test directory, opt-in formatting rules, `test@*` exemptions in the defaults.
 - `scripts/sync-toolchain-plugins.sh`: vendors plugins at a tag with a lock; `--check` and `--verify`.
 
-[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.6...HEAD
+[0.3.6]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/meshtastic/toolchain-plugins/compare/v0.3.2...v0.3.3
