@@ -6,7 +6,7 @@ tasks:
       ktlintClasspath:
         - com.pinterest.ktlint:ktlint-cli:1.8.0
       ktfmtClasspath:
-        - com.facebook:ktfmt:0.64
+        - org.jetbrains.kotlinx:ktfmt:0.65.1
         # ktfmt prints through google-java-format, which needs the javac API (com.sun.source); the Toolchain runs
         # plugins on a JRE without jdk.compiler.
         - com.google.errorprone:javac:9-dev-r4023-3
