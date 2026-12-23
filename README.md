@@ -316,6 +316,7 @@ spaces, and the agent's argument holds the checkout's path, so that path can't c
 | --- | --- | --- | --- |
 | `excludes` | File names | None | Files left out of lint, such as generated sources their generator already formats. |
 | `ktfmt` | `kotlinlang`, `google`, `meta` | None | Formats with ktfmt in that style before ktlint, as Spotless chains them. |
+| `ktrs` | `true`, `false` | `false` | Runs ktlint and ktfmt through [ktrs](https://github.com/Hexay/ktrs), their native port, instead of on the JVM. |
 | `licenseHeader` | Module-relative path | None | The header file. `$YEAR` in it matches any year, and `lintFormat` stamps the current one. |
 
 ```yaml
@@ -332,6 +333,10 @@ file stops changing or repeats, as Spotless does. A file that flips between stat
 reports each file whose settled text differs, and `lintFormat` writes it. The copies sit under the task's build
 directory with every `.editorconfig` above their originals, so a module's own file and sections anchored to a module
 path reach them.
+
+ktrs formats as the pinned ktfmt does and applies ktlint 1.8's rules, so the setting changes how long lint takes, not
+what it reports. Its binary comes from the `io.github.hexay:ktrs` jar and is unpacked into `build/ktrs`. It covers Linux,
+macOS, and Windows on x86-64 and ARM.
 
 The test-name check skips `test@jvm`, `test@android`, and web test directories. It also skips a module whose `product`
 in `module.yaml` declares no native platform.
