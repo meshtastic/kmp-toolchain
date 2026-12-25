@@ -43,6 +43,9 @@ jobs:
       - name: aboutlibraries unit tests
         run: ./kotlin test -p jvm -m aboutlibraries
 
+      - name: lint unit tests
+        run: ./kotlin test -p jvm -m lint
+
       - name: aboutlibraries against example-jvm
         run: |
           ./kotlin check aboutlibraries -m example-jvm
