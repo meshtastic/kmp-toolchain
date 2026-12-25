@@ -15,6 +15,7 @@ they pin by commit. Read the README first: it's the consumer contract.
   copy it again when the catalog's `sqldelight` version moves (`plugins/sqldelight/THIRD_PARTY.md`).
   `flatpak-sources` has unit tests in `plugins/flatpak-sources/test/` over fixture cache trees built in a temp directory
   (`./kotlin test -p jvm -m flatpak-sources`); a fixture committed under a plugin ships to every consumer.
+  `lint` has a unit test that can only fail on Linux (`./kotlin test -p jvm -m lint`).
 - `example/` (KMP: jvm, linuxX64, wasmJs) and `example-jvm/` (JVM only): the modules CI runs every plugin against.
   `example/api/` holds the committed dumps and `example/sqldelight/` the database the `sqldelight` plugin compiles.
 - `scripts/sync-toolchain-plugins.sh`: what consumers run to vendor plugins and check the lock.

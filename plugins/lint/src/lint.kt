@@ -88,7 +88,7 @@ private fun runKtlint(tools: Tools, dir: Path, files: List<Path>, format: Boolea
         // On stdin rather than argv, which Windows caps near 32k characters.
         add("--patterns-from-stdin")
     }
-    val process = ProcessBuilder(command).directory(dir.toFile()).redirectErrorStream(true).start()
+    val process = ProcessBuilder(command).directory(dir.toFile()).redirectErrorStream(true).startWhenNotBusy()
     process.outputStream.bufferedWriter().use { stdin ->
         files.forEach { stdin.write(it.relativeTo(dir).toString().replace('\\', '/') + "\u0000") }
     }
@@ -178,8 +178,27 @@ private fun extractKtrs(classpath: Classpath, dir: Path): Path {
     return binary
 }
 
+// A process started while extractKtrs writes the binary inherits it open for writing until it execs, and Linux refuses
+// to run a file open for writing (ETXTBSY, 26). That lasts milliseconds, so only that failure is retried.
+internal fun ProcessBuilder.startWhenNotBusy(): Process {
+    repeat(MAX_BUSY_RETRIES) {
+        try {
+            return start()
+        } catch (e: IOException) {
+            if (!textFileBusy.containsMatchIn(e.message.orEmpty())) throw e
+            Thread.sleep(BUSY_RETRY_MILLIS)
+        }
+    }
+    return start()
+}
+
+// JDK 25 words it `error: 26`, older ones `error=26`.
+private val textFileBusy = Regex("""error[:=] ?26\b""")
+private const val MAX_BUSY_RETRIES = 100
+private const val BUSY_RETRY_MILLIS = 20L
+
 private fun runKtfmt(command: List<String>) {
-    val process = ProcessBuilder(command).redirectErrorStream(true).start()
+    val process = ProcessBuilder(command).redirectErrorStream(true).startWhenNotBusy()
     val output = process.inputStream.bufferedReader().readText()
     check(process.waitFor() == 0) { "ktfmt failed:\n$output" }
 }

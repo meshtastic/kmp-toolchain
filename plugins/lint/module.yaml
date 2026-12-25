@@ -3,3 +3,6 @@ product: jvm/amper-plugin
 pluginInfo:
   id: lint
   settingsClass: org.meshtastic.toolchain.lint.Settings
+
+test-dependencies:
+  - org.jetbrains.kotlin:kotlin-test:2.5.0
