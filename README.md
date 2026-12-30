@@ -400,11 +400,11 @@ module depends on. This repo's catalog is a working example.
 
 The Kotlin libraries (kzstd, kp1812, TAKPacket-SDK, the protobufs KMP package, and others) share their CI, release, and
 update tooling from this repo. Pin every reference to a full commit SHA. Each `action.yml` and workflow documents its
-own inputs. The `kmp-library` Renovate preset they extend lives in
-[meshtastic/.github](https://github.com/meshtastic/.github).
+own inputs.
 
 | Path | What it does |
 | --- | --- |
+| `kmp-library.json` | The Renovate preset the libraries extend with `"extends": ["local>meshtastic/kmp-toolchain:kmp-library"]`. It's read from `main`, not pinned, and its `description` fields explain each policy. |
 | `actions/changelog` | Checks that the repo's `scripts/changelog.sh` equals the shared copy, validates `changelog.d` fragments, and exports `CHANGELOG_SH`. |
 | `actions/ci-scope` | Decides whether the macOS and Windows jobs run, skipping them when a change can't affect them or they already passed on the commit. |
 | `actions/kotlin-toolchain-abi` | Compiles only the jars and klibs `./kotlin check abi` reads, then runs the check, so the macOS job needs no `./kotlin build`. |
