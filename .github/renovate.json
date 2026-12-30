@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": "The org's KMP library policy, plus the tool versions the plugins pin as Maven coordinates in plugins/*/plugin.yaml, which no built-in manager reads. The preset reads Kotlin from every module.yaml and holds it with the catalog's abi-tools in its kotlin-toolchain group. The Kotlin Toolchain wrapper is updated by the nightly toolchain-update workflow, because Renovate cannot recompute its checksum. A merged bump reaches consumers only with the next tag.",
-  "extends": ["local>meshtastic/.github:kmp-library"],
+  "extends": ["local>meshtastic/kmp-toolchain:kmp-library"],
   "customManagers": [
     {
       "customType": "regex",

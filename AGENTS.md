@@ -19,6 +19,7 @@ they pin by commit. Read the README first: it's the consumer contract.
 - `example/` (KMP: jvm, linuxX64, wasmJs) and `example-jvm/` (JVM only): the modules CI runs every plugin against.
   `example/api/` holds the committed dumps and `example/sqldelight/` the database the `sqldelight` plugin compiles.
 - `scripts/sync-toolchain-plugins.sh`: what consumers run to vendor plugins and check the lock.
+- `kmp-library.json`: the Renovate preset the Kotlin repos extend. They read it from `main`, so a merge here reaches all of them at once.
 - `actions/<NAME>/`: composite actions the Kotlin repos use at a pinned commit. `actions/changelog/changelog.sh` is the
   source of every repo's `scripts/changelog.sh`, this repo's included: change it there and copy it over.
 - `.github/workflows/prepare-release.yml`, `toolchain-update.yml`, and `toolchain-plugins-update.yml` are reusable
