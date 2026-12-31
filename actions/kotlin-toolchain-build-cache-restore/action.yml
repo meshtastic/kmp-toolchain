@@ -66,3 +66,10 @@ runs:
         python=python3
         command -v python3 >/dev/null || python=python
         "$python" "$STAMP" "$KOTLIN_SHARED_CACHE_DIR"
+
+    # The restored npm installs carry the lockfiles of the run that saved them. Once a klib's npm packages change, pnpm
+    # refuses such a lockfile on CI.
+    - name: Drop the restored npm installs
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: rm -rf build/tasks/*_npmInstall*
